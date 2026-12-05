@@ -7,6 +7,7 @@ import {
   generalAbility,
   getBaseMerit,
   hasConviction,
+  hasRitualDisciplines,
   hasRenown,
   maxBloodPotency,
   maxDisciplineRating,
@@ -72,6 +73,7 @@ import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
 import { EdgesPanel } from './EdgesPanel';
 import { GiftsPanel } from './GiftsPanel';
+import { RitualsPanel } from './RitualsPanel';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
 import { RollDialog } from './RollDialog';
 import type { RollRequest as DiceRollRequest } from '../../shared/dice';
@@ -459,6 +461,8 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
           {c.MainClass != null && <p className="muted small">◆ Clan discipline: 5 xp per dot level instead of 7.</p>}
         </section>
       )}
+
+      {hasRitualDisciplines(c) && <RitualsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
 
       {otherPowers.length > 0 && (
         <section className="panel">

@@ -310,6 +310,8 @@ export interface CharacterData {
   /** Learned werewolf Gifts and Rites. Tribe and auspice live in MainClass / SubClass. */
   Gifts: CharacterLearned[];
   Rites: CharacterLearned[];
+  /** Bought Blood Sorcery Rituals and Oblivion / Necromancy Ceremonies (keys from rituals.ts). */
+  Rituals: CharacterLearned[];
   Edges: CharacterEdge[];
 }
 
