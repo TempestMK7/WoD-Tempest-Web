@@ -25,8 +25,6 @@ function AtavismEffects({ a, satiety }: { a: Atavism; satiety: number }) {
       <dd className={low ? undefined : 'dim'}>{a.low}</dd>
       <dt>Spend 1 Satiety</dt>
       <dd>{a.spend}</dd>
-      <dt>Action</dt>
-      <dd>{a.action}</dd>
       {a.pool && (
         <>
           <dt>Roll</dt>
@@ -127,7 +125,7 @@ function AddAtavismDialog({ character: c, onAdd, onClose }: { character: Charact
             <div className="addable">
               <div className="addable-text">
                 <div className="addable-title">
-                  {a.name} <span className="muted">({atavismXp(c, a.key)} xp · {a.action})</span>
+                  {a.name} <span className="muted">({atavismXp(c, a.key)} xp)</span>
                 </div>
                 <p>{a.normal}</p>
                 {a.pool && <p className="muted small">{a.pool.split('|').join(' or ')}</p>}
