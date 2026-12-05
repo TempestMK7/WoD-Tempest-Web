@@ -23,7 +23,7 @@ export interface Ritual {
   extraCost: string;
   /** "" when nothing is rolled; "|" between alternatives. */
   pool: string;
-  /** A ceremony's prerequisite power, or the sorcery tradition a ritual needs. */
+  /** A ceremony's prerequisite power (rituals have none). */
   requires: string;
   description: string;
 }
@@ -93,7 +93,7 @@ export const RITUALS: Ritual[] = [
   ritual(2, 'Communicate with Kindred Sire', 'Open a telepathic link between sire and childe over any distance. A big disturbance on either end breaks it.'),
   ritual(2, 'Craftmaster', 'Temporarily gain dots and a specialty in Academics, Craft, Performance or Science. A total failure deals Aggravated damage.'),
   ritual(2, 'Depths of Nightmare', 'Curse someone with nightmares that deal Willpower damage they can’t heal while it lasts. A total failure gives sweet dreams pointing at you.'),
-  ritual(2, 'Elemental Grasp', 'Your element hinders a target: Superficial damage and a roll to keep going. +1 die if the element is already raging.', { requires: 'Koldunic Sorcery' }),
+  ritual(2, 'Elemental Grasp', 'Your element hinders a target: Superficial damage and a roll to keep going. +1 die if the element is already raging.'),
   ritual(2, 'Enhance Dyscrasia', 'Let several Kindred feed on one dyscrasia without using it up.'),
   ritual(2, 'Eyes of Babel', "Eat someone's eyes and tongue to read and speak every language they knew. May cost Stains."),
   ritual(2, 'Illuminate Trail of Prey', 'Follow the glowing trail of someone whose face you know.'),
@@ -117,7 +117,7 @@ export const RITUALS: Ritual[] = [
   ritual(3, 'Communal Vigor', "A pack priest shares Blood Potency with the pack, and gets +3 dice to Dominate and Presence against packmates."),
   ritual(3, 'Dagon’s Call', 'Burst a victim’s blood vessels from afar, up to twice more for 1 Blood each.', { pool: 'Resolve + Blood Sorcery vs Stamina + Resolve' }),
   ritual(3, 'Deflection of Wooden Doom', 'Protection from the stake. Roll only when someone tries to stake you.'),
-  ritual(3, 'Elemental Shelter', 'Meld into your element, like Earth Meld. If the element is removed, you fall into torpor.', { requires: 'Koldunic Sorcery' }),
+  ritual(3, 'Elemental Shelter', 'Meld into your element, like Earth Meld. If the element is removed, you fall into torpor.'),
   ritual(3, 'Essence of Air', 'Fly. The Camarilla frowns on it for the Masquerade risk.'),
   ritual(3, 'Eyes of the Past', 'See what happened where you stand within the last five years.'),
   ritual(3, 'Fire in the Blood', "Set a victim's blood burning with agony to incapacitate them. Once per victim per night."),
@@ -168,7 +168,7 @@ export const RITUALS: Ritual[] = [
   ritual(5, 'Atrocity’s Release', 'Undo the effects of diablerie.', { pool: `${BS} vs Resolve + Blood Sorcery` }),
   ritual(5, 'Dominion', 'No Animalism, Auspex, Dominate or Presence can be used in the area; more Blood covers more ground.', { extra: 'more Blood for a larger area' }),
   ritual(5, 'Eden’s Bounty', 'Drain blood from living things nearby; mortals take −1 die to Physical rolls and 1 Aggravated damage for the chapter.', { extra: 'possible Stains' }),
-  ritual(5, 'Elemental Attack', 'Your element strikes a foe (+1 die if it’s already active). Chained with Elemental Grasp and Tiamat Glistens it becomes a natural disaster.', { requires: 'Koldunic Sorcery' }),
+  ritual(5, 'Elemental Attack', 'Your element strikes a foe (+1 die if it’s already active). Chained with Elemental Grasp and Tiamat Glistens it becomes a natural disaster.'),
   ritual(5, 'Escape to True Sanctuary', 'Draw a pair of circles that make a one-way portal. One pair at a time.', { blood: 12 }),
   ritual(5, 'Fisher King', 'Become one with your land and learn its secrets (Wits + Streetwise or Survival questions) for the story. Can be chained.'),
   ritual(5, 'Heart of Stone', "Your heart turns to stone: no staking, but you're emotionally cut off (penalties to Remorse and active Social rolls, no Presence; bonus to resist it)."),

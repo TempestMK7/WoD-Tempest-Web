@@ -27,14 +27,14 @@ describe('rituals and ceremonies data', () => {
     expect(poolAbility(c, 'Summon Spirit', 'Ceremony', parsePool('Resolve + Oblivion')!).rolledGeneral).toEqual(['SHADOW']);
   });
 
-  it('costs Blood points, never Rouse Checks, and needs no city or cult', () => {
+  it('costs Blood points, never Rouse Checks, and have no requirements beyond the discipline', () => {
     const text = JSON.stringify(RITUALS);
     expect(text).not.toMatch(/rouse/i);
     expect(text).not.toMatch(/Sabbat|Chicago|Milwaukee|Church of Caine|Bahari|Plague Oracles/);
     expect(ritualCostText(getRitual('BLOOD_WALK')!)).toBe('1 Blood');
     expect(ritualCostText(getRitual('EX_NIHILO')!)).toBe('3 Blood, 1 Willpower');
     expect(ritualCostText(getRitual('SANGUINE_TIDINGS')!)).toBe('Free');
-    for (const r of RITUALS) if (r.requires && r.discipline === 'BLOOD_SORCERY') expect(r.requires, r.key).toBe('Koldunic Sorcery');
+    for (const r of RITUALS) if (r.discipline === 'BLOOD_SORCERY') expect(r.requires, r.key).toBe('');
   });
 
   it('contains no rulebook page furniture', () => {
