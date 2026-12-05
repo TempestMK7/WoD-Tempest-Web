@@ -95,9 +95,9 @@ export interface Atavism {
   spend: string;
 }
 
-/** XP for an Atavism of the character's Family, and of any other Family (house scale: the book's 3 and 4, doubled). */
-export const ATAVISM_XP_IN_FAMILY = 6;
-export const ATAVISM_XP_OUT_OF_FAMILY = 8;
+/** XP for an Atavism of the character's Family, and of any other Family (house scale: 10 in Family, 15 otherwise). */
+export const ATAVISM_XP_IN_FAMILY = 10;
+export const ATAVISM_XP_OUT_OF_FAMILY = 15;
 
 const a = (key: string, name: string, family: FamilyKey, action: string, pool: string, normal: string, low: string, spend: string): Atavism => ({
   key,

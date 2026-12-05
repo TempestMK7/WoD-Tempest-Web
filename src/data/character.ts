@@ -306,7 +306,7 @@ export function atavismXp(c: CharacterData, key: string): number {
   return atavism.family === familyOf(c) ? ATAVISM_XP_IN_FAMILY : ATAVISM_XP_OUT_OF_FAMILY;
 }
 
-/** Atavisms not marked free: in-Family 6 xp, any other Family 8 xp. */
+/** Atavisms not marked free: in-Family 10 xp, any other Family 15 xp. */
 export function xpAtavisms(c: CharacterData): number {
   return c.Atavisms.reduce((t, x) => t + (x.IsFree ? 0 : atavismXp(c, x.Key)), 0);
 }
