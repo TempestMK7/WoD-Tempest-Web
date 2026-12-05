@@ -29,12 +29,14 @@ describe('werewolf gifts data', () => {
     for (const gift of GIFTS) expect(listed.has(gift.key), gift.key).toBe(true);
   });
 
-  it('gives 20 Native Gifts (core and supplements), 12 per auspice and 5 of their own per tribe', () => {
+  it('lists the Native, auspice and tribe Gifts from the core book and supplements', () => {
     const count = (group: string) => GIFT_LISTS.filter((l) => l.group === group).reduce((t, l) => t + l.gifts.length, 0);
     expect(count('NATIVE')).toBe(20);
-    for (const a of Object.keys(AUSPICES)) expect(count(a), a).toBe(12);
+    // Core book 12 per auspice, plus supplement Gifts (W5 wiki lists).
+    const auspice = { RAGABASH: 15, THEURGE: 19, PHILODOX: 18, GALLIARD: 16, AHROUN: 16 };
+    for (const a of Object.keys(AUSPICES)) expect(count(a), a).toBe(auspice[a as keyof typeof auspice]);
     for (const t of Object.keys(TRIBES)) expect(count(t), t).toBeGreaterThanOrEqual(10);
-    expect(GIFTS).toHaveLength(135);
+    expect(GIFTS).toHaveLength(172);
   });
 
   it('can roll every pool it lists', () => {
