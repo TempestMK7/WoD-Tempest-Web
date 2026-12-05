@@ -243,6 +243,25 @@ textarea {
   margin-top: 1rem;
 }
 
+.panel-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.fold-btn {
+  cursor: pointer;
+  color: var(--ink-dim);
+  font-size: 0.85em;
+  width: 1em;
+  user-select: none;
+}
+
+.fold-btn:hover,
+.fold-btn:focus-visible {
+  color: var(--ink);
+}
+
 .xp-tag {
   font: inherit;
   color: var(--ink-dim);

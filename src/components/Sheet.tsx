@@ -72,6 +72,7 @@ import { CREEDS, CREED_FIELDS, DRIVES, DRIVE_REDEMPTIONS } from '../data/hunter'
 import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
 import { EdgesPanel } from './EdgesPanel';
+import { Fold } from './Fold';
 import { GiftsPanel } from './GiftsPanel';
 import { RitualsPanel } from './RitualsPanel';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
@@ -269,14 +270,19 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       </section>
 
       <section className="panel">
-        <div className="panel-head">
-          <h2>
-            Attributes <span className="xp-tag">({xpAttributes(c)} xp)</span>
-          </h2>
-          <button type="button" className="btn" onClick={() => setRoll({ type: 'attribute' })}>
-            Roll
-          </button>
-        </div>
+        <Fold
+          id="attributes"
+          title={
+            <>
+              Attributes <span className="xp-tag">({xpAttributes(c)} xp)</span>
+            </>
+          }
+          actions={
+            <button type="button" className="btn" onClick={() => setRoll({ type: 'attribute' })}>
+              Roll
+            </button>
+          }
+        >
         <div className="columns">
           {ATTRIBUTE_COLUMNS.map((col) => (
             <div key={col.title} className="column">
@@ -295,17 +301,23 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
             </div>
           ))}
         </div>
+        </Fold>
       </section>
 
       <section className="panel">
-        <div className="panel-head">
-          <h2>
-            Skills <span className="xp-tag">({xpSkills(c)} xp)</span>
-          </h2>
-          <button type="button" className="btn" onClick={() => setRoll({ type: 'skill' })}>
-            Roll
-          </button>
-        </div>
+        <Fold
+          id="skills"
+          title={
+            <>
+              Skills <span className="xp-tag">({xpSkills(c)} xp)</span>
+            </>
+          }
+          actions={
+            <button type="button" className="btn" onClick={() => setRoll({ type: 'skill' })}>
+              Roll
+            </button>
+          }
+        >
         <div className="columns">
           {SKILL_COLUMNS.map((col) => (
             <div key={col.title} className="column">
@@ -375,25 +387,31 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
             </button>
           </div>
         ))}
+        </Fold>
       </section>
 
       {bp > 0 && (
         <section className="panel blood">
-          <div className="panel-head">
-            <h2>
-              Blood Potency <span className="xp-tag">({xpBloodPotency(c)} xp)</span>
-            </h2>
-            <label className="field inline">
-              <span>Generation</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                value={c.Generation === 0 ? '' : c.Generation}
-                onChange={(e) => update({ Generation: Number.parseInt(e.target.value, 10) || 13 })}
-              />
-            </label>
-          </div>
+          <Fold
+            id="blood-potency"
+            title={
+              <>
+                Blood Potency <span className="xp-tag">({xpBloodPotency(c)} xp)</span>
+              </>
+            }
+            actions={
+              <label className="field inline">
+                <span>Generation</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  value={c.Generation === 0 ? '' : c.Generation}
+                  onChange={(e) => update({ Generation: Number.parseInt(e.target.value, 10) || 13 })}
+                />
+              </label>
+            }
+          >
           <div className="blood-grid">
             <div>
               <Dots
@@ -436,15 +454,21 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               </div>
             </div>
           </div>
+          </Fold>
 
-          <div className="panel-head">
-            <h2>
-              Disciplines <span className="xp-tag">({xpDisciplines(c)} xp)</span>
-            </h2>
-            <button type="button" className="btn" onClick={() => setRoll({ type: 'discipline' })}>
-              Roll
-            </button>
-          </div>
+          <Fold
+            id="disciplines"
+            title={
+              <>
+                Disciplines <span className="xp-tag">({xpDisciplines(c)} xp)</span>
+              </>
+            }
+            actions={
+              <button type="button" className="btn" onClick={() => setRoll({ type: 'discipline' })}>
+                Roll
+              </button>
+            }
+          >
           <div className="discipline-grid">
             {DISCIPLINE_ORDER.map((k) => (
               <Dots
@@ -459,18 +483,20 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
             ))}
           </div>
           {c.MainClass != null && <p className="muted small">◆ Clan discipline: 5 xp per dot level instead of 7.</p>}
+          </Fold>
         </section>
       )}
 
-      {hasRitualDisciplines(c) && <RitualsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
-
       {otherPowers.length > 0 && (
         <section className="panel">
-          <div className="panel-head">
-            <h2>
-              Powers <span className="xp-tag">({xpPowerList(c, otherPowers)} xp)</span>
-            </h2>
-          </div>
+          <Fold
+            id="powers"
+            title={
+              <>
+                Powers <span className="xp-tag">({xpPowerList(c, otherPowers)} xp)</span>
+              </>
+            }
+          >
           <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>
           <div className="columns">
             <div className="column">
@@ -502,16 +528,20 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               ))}
             </div>
           </div>
+          </Fold>
         </section>
       )}
 
       {hasConviction(c) && (
         <section className="panel conviction">
-          <div className="panel-head">
-            <h2>
-              Conviction <span className="xp-tag">({xpPowerList(c, ['CONVICTION'])} xp)</span>
-            </h2>
-          </div>
+          <Fold
+            id="conviction"
+            title={
+              <>
+                Conviction <span className="xp-tag">({xpPowerList(c, ['CONVICTION'])} xp)</span>
+              </>
+            }
+          >
           <div className="renown-grid">
             <div>
               <Dots
@@ -542,20 +572,26 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               </div>
             </div>
           </div>
+          </Fold>
         </section>
       )}
       {hasConviction(c) && <EdgesPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
 
       {renownPowers.length > 0 && (
         <section className="panel renown">
-          <div className="panel-head">
-            <h2>
-              Renown <span className="xp-tag">({xpRenown(c)} xp)</span>
-            </h2>
-            <div className="total-renown">
-              <span className="track-label">Total Renown</span> <strong>{totalRenown(c)}</strong>
-            </div>
-          </div>
+          <Fold
+            id="renown"
+            title={
+              <>
+                Renown <span className="xp-tag">({xpRenown(c)} xp)</span>
+              </>
+            }
+            actions={
+              <div className="total-renown">
+                <span className="track-label">Total Renown</span> <strong>{totalRenown(c)}</strong>
+              </div>
+            }
+          >
           <div className="renown-grid">
             <div>
               {renownPowers.map((p) => (
@@ -580,6 +616,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               ))}
             </div>
           </div>
+          </Fold>
         </section>
       )}
 
@@ -598,16 +635,19 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
 
       {included.length > 0 && (
         <section className="panel">
-          <div className="panel-head">
-            <h2>Included Abilities ({shownAbilities.length})</h2>
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => setExpanded(expanded.length > 0 ? [] : [...new Set(included.map((a) => a.header))])}
-            >
-              {expanded.length > 0 ? 'Collapse all' : 'Expand all'}
-            </button>
-          </div>
+          <Fold
+            id="included-abilities"
+            title={<>Included Abilities ({shownAbilities.length})</>}
+            actions={
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => setExpanded(expanded.length > 0 ? [] : [...new Set(included.map((a) => a.header))])}
+              >
+                {expanded.length > 0 ? 'Collapse all' : 'Expand all'}
+              </button>
+            }
+          >
           <input
             type="search"
             className="filter"
@@ -660,35 +700,51 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               </div>
             );
           })}
+          </Fold>
         </section>
       )}
 
+      {hasRitualDisciplines(c) && <RitualsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
+
       <section className="panel">
-        <div className="panel-head">
-          <h2>
-            Merits <span className="xp-tag">({xpMerits(c)} xp)</span>
-          </h2>
-          <button type="button" className="btn" onClick={() => setAddMerit('merit')}>
-            + Merit
-          </button>
-        </div>
+        <Fold
+          id="merits"
+          title={
+            <>
+              Merits <span className="xp-tag">({xpMerits(c)} xp)</span>
+            </>
+          }
+          actions={
+            <button type="button" className="btn" onClick={() => setAddMerit('merit')}>
+              + Merit
+            </button>
+          }
+        >
         {meritsOf(c).map(meritRow)}
-        <div className="panel-head">
-          <h2>Flaws</h2>
-          <button type="button" className="btn" onClick={() => setAddMerit('flaw')}>
-            + Flaw
-          </button>
-        </div>
+        </Fold>
+        <Fold
+          id="flaws"
+          title="Flaws"
+          actions={
+            <button type="button" className="btn" onClick={() => setAddMerit('flaw')}>
+              + Flaw
+            </button>
+          }
+        >
         {flawsOf(c).map(meritRow)}
+        </Fold>
       </section>
 
       <section className="panel">
-        <div className="panel-head">
-          <h2>Notes</h2>
-          <button type="button" className="btn" onClick={() => update({ Notes: [...c.Notes, { Contents: '' }] })}>
-            + Note
-          </button>
-        </div>
+        <Fold
+          id="notes"
+          title="Notes"
+          actions={
+            <button type="button" className="btn" onClick={() => update({ Notes: [...c.Notes, { Contents: '' }] })}>
+              + Note
+            </button>
+          }
+        >
         {c.Notes.map((n, i) => (
           <div className="note-row" key={i}>
             <textarea
@@ -703,6 +759,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
             </button>
           </div>
         ))}
+        </Fold>
       </section>
 
       {roll && (

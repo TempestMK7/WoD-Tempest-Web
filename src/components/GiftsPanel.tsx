@@ -20,6 +20,7 @@ import {
   giftSources,
 } from '../data/werewolf';
 import { Dialog } from './Dialog';
+import { Fold } from './Fold';
 import { RollButtons, matches } from './PoolRoll';
 
 interface Props {
@@ -103,28 +104,40 @@ export function GiftsPanel({ character: c, update, onRoll }: Props) {
 
   return (
     <section className="panel gifts">
-      <div className="panel-head">
-        <h2>
-          Gifts <span className="xp-tag">({xpGifts(c)} xp)</span>
-        </h2>
-        <button type="button" className="btn" onClick={() => setAdding('gift')}>
-          + Gift
-        </button>
-      </div>
+      <Fold
+        id="gifts"
+        title={
+          <>
+            Gifts <span className="xp-tag">({xpGifts(c)} xp)</span>
+          </>
+        }
+        actions={
+          <button type="button" className="btn" onClick={() => setAdding('gift')}>
+            + Gift
+          </button>
+        }
+      >
       {c.Gifts.length === 0 && <p className="muted small">No Gifts yet. A new Garou starts with three: one Native, one from their auspice, one from their tribe.</p>}
       {c.Gifts.map((l) => learnedRow('Gifts', l))}
       {c.Gifts.length > 0 && <p className="muted small">Each new Gift costs (number of Gifts) × {GIFT_XP_PER_GIFT} xp. Tick Free for starting Gifts.</p>}
+      </Fold>
 
-      <div className="panel-head">
-        <h2>
-          Rites <span className="xp-tag">({xpRites(c)} xp)</span>
-        </h2>
-        <button type="button" className="btn" onClick={() => setAdding('rite')}>
-          + Rite
-        </button>
-      </div>
+      <Fold
+        id="rites"
+        title={
+          <>
+            Rites <span className="xp-tag">({xpRites(c)} xp)</span>
+          </>
+        }
+        actions={
+          <button type="button" className="btn" onClick={() => setAdding('rite')}>
+            + Rite
+          </button>
+        }
+      >
       {c.Rites.length === 0 && <p className="muted small">No Rites yet. Each Rite costs {RITE_XP} xp.</p>}
       {c.Rites.map((l) => learnedRow('Rites', l))}
+      </Fold>
 
       {adding === 'gift' && (
         <AddGiftDialog character={c} onAdd={(key) => update({ Gifts: [...c.Gifts, { Key: key, IsFree: false }] })} onClose={() => setAdding(null)} />

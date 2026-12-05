@@ -4,6 +4,7 @@ import { xpEdges } from '../data/character';
 import { EDGES, EDGE_XP, type Edge, type EdgeCategory, PERK_XP, type Perk, getEdge } from '../data/hunter';
 import type { BaseSpecificAbility, CharacterData, CharacterEdge, CharacterPerk } from '../data/types';
 import { Dialog } from './Dialog';
+import { Fold } from './Fold';
 import { RollButtons, matches } from './PoolRoll';
 
 interface Props {
@@ -57,19 +58,25 @@ export function EdgesPanel({ character: c, update, onRoll }: Props) {
 
   return (
     <section className="panel edges">
-      <div className="panel-head">
-        <h2>
-          Edges <span className="xp-tag">({xpEdges(c)} xp)</span>
-        </h2>
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
-          + Edge
-        </button>
-      </div>
+      <Fold
+        id="edges"
+        title={
+          <>
+            Edges <span className="xp-tag">({xpEdges(c)} xp)</span>
+          </>
+        }
+        actions={
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
+            + Edge
+          </button>
+        }
+      >
       {c.Edges.length === 0 && <p className="muted small">No Edges yet. A new Hunter starts with two Edges, or one Edge and two Perks.</p>}
       {c.Edges.map(edgeRow)}
       <p className="muted small">
         Each Edge costs {EDGE_XP} xp and each Perk {PERK_XP} xp. Tick Free for starting ones.
       </p>
+      </Fold>
       {adding && (
         <AddEdgeDialog
           character={c}
