@@ -17,6 +17,7 @@ import {
   type CharacterTypeKey,
   type CharacterData,
 } from './types';
+import { CREEDS, DRIVES } from './hunter';
 import { AUSPICES, RENOWN, TRIBES } from './werewolf';
 
 export const CHARACTER_TYPE_LABELS: Record<CharacterTypeKey, string> = {
@@ -190,6 +191,7 @@ export const MAIN_CLASS_LABELS: Record<MainClassKey, string> = {
   TZIMISCE: 'Tzimisce',
   VENTRUE: 'Ventrue',
   ...TRIBES,
+  ...CREEDS,
 };
 
 export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
@@ -212,34 +214,38 @@ export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
   TITHE_COLLECTOR: 'Tithe Collector',
   TRAPDOOR: 'Trapdoor',
   ...AUSPICES,
+  ...DRIVES,
 };
 
 const CLANS = (Object.keys(MainClass) as MainClassKey[]).filter((k) => MainClass[k] < 200);
 const PREDATORS = (Object.keys(SubClass) as SubClassKey[]).filter((k) => SubClass[k] < 200);
 const hasBlood = (c: CharacterData) => 'BLOOD_POTENCY' in c.PowerRatings;
 const hasRenownRatings = (c: CharacterData) => RENOWN.some((r) => r in c.PowerRatings);
+const hasConvictionRating = (c: CharacterData) => 'CONVICTION' in c.PowerRatings;
 
 export interface ClassField<Id> {
-  /** "Clan", "Tribe", or both for a character with both powers. */
+  /** "Clan", "Tribe", "Creed", or several joined for a character with several powers. */
   label: string;
   options: { id: Id; label: string }[];
 }
 
-/** Clan and/or tribe choices, from the powers the character has. */
+/** Clan, tribe and/or creed choices, from the powers the character has. */
 export function mainClassField(c: CharacterData): ClassField<MainClassId> {
   const keys: MainClassKey[] = [];
   const labels: string[] = [];
   if (hasBlood(c)) { keys.push(...CLANS); labels.push('Clan'); }
   if (hasRenownRatings(c)) { keys.push(...(Object.keys(TRIBES) as MainClassKey[])); labels.push('Tribe'); }
+  if (hasConvictionRating(c)) { keys.push(...(Object.keys(CREEDS) as MainClassKey[])); labels.push('Creed'); }
   return { label: labels.join(' / '), options: keys.map((k) => ({ id: MainClass[k], label: MAIN_CLASS_LABELS[k] })) };
 }
 
-/** Predator type and/or auspice choices, from the powers the character has. */
+/** Predator type, auspice and/or drive choices, from the powers the character has. */
 export function subClassField(c: CharacterData): ClassField<SubClassId> {
   const keys: SubClassKey[] = [];
   const labels: string[] = [];
   if (hasBlood(c)) { keys.push(...PREDATORS); labels.push('Predator Type'); }
   if (hasRenownRatings(c)) { keys.push(...(Object.keys(AUSPICES) as SubClassKey[])); labels.push('Auspice'); }
+  if (hasConvictionRating(c)) { keys.push(...(Object.keys(DRIVES) as SubClassKey[])); labels.push('Drive'); }
   return { label: labels.join(' / '), options: keys.map((k) => ({ id: SubClass[k], label: SUB_CLASS_LABELS[k] })) };
 }
 
@@ -276,7 +282,6 @@ export function defaultPowers(type: CharacterTypeId): PowerKey[] {
 
 export function experiencePerLevel(power: PowerKey): number {
   switch (power) {
-    case 'GLORY': case 'HONOR': case 'WISDOM':
     case 'AB': case 'BA': case 'KA': case 'REN': case 'SHEUT':
       return 5;
     default:

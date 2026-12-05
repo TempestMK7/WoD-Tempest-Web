@@ -244,9 +244,7 @@ textarea {
 }
 
 .xp-tag {
-  font-family: var(--sans);
-  font-size: 0.8rem;
-  font-weight: 400;
+  font: inherit;
   color: var(--ink-dim);
   margin-left: 0.4rem;
 }
@@ -278,8 +276,16 @@ textarea {
 .dots {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 4px 9px;
   justify-content: flex-end;
+}
+
+/* Five dots or boxes always stay on one row; rows wrap between groups. */
+.dot-group,
+.box-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 .dot {
@@ -290,10 +296,6 @@ textarea {
   background: var(--dot-empty);
   padding: 0;
   cursor: pointer;
-}
-
-.dot.gap {
-  margin-left: 5px;
 }
 
 .dot.filled {
@@ -338,10 +340,16 @@ textarea {
   margin-top: 0.6rem;
 }
 
+/* Health, Willpower and Experience all start at the top of their panel. */
+.trackers > .track,
+.trackers > .xp {
+  margin-top: 0;
+}
+
 .boxes {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 4px 10px;
 }
 
 .box {
@@ -356,10 +364,6 @@ textarea {
   line-height: 1;
   padding: 0;
   cursor: pointer;
-}
-
-.box.gap {
-  margin-left: 6px;
 }
 
 .box:hover {
@@ -790,10 +794,6 @@ textarea {
   .blood-grid,
   .renown-grid {
     grid-template-columns: 1fr;
-  }
-
-  .renown-souls {
-    align-items: stretch;
   }
 
   .trackers {
@@ -1319,21 +1319,19 @@ fieldset.sheet:disabled .box {
 
 .renown-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem 1.5rem;
 }
 
-/* Harano and Hauglosk sit on the right edge of the Renown panel. */
-.renown-souls {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+.stat-cards.single {
+  grid-template-columns: 1fr;
+  align-content: start;
 }
 
 .total-renown {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: baseline;
+  gap: 0.5rem;
 }
 
 .total-renown strong {

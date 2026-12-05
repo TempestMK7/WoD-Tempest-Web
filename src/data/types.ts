@@ -153,6 +153,12 @@ export const MainClass = {
   SHADOW_LORDS: 209,
   SILENT_STRIDERS: 210,
   SILVER_FANGS: 211,
+  // Hunter creeds (keys match CREEDS in hunter.ts).
+  ENTREPRENEURIAL: 301,
+  FAITHFUL: 302,
+  INQUISITIVE: 303,
+  MARTIAL: 304,
+  UNDERGROUND: 305,
 } as const;
 export type MainClassKey = keyof typeof MainClass;
 export type MainClassId = (typeof MainClass)[MainClassKey];
@@ -182,6 +188,14 @@ export const SubClass = {
   PHILODOX: 203,
   GALLIARD: 204,
   AHROUN: 205,
+  // Hunter drives (keys match DRIVES in hunter.ts).
+  CURIOSITY: 301,
+  VENGEANCE: 302,
+  OATH: 303,
+  GREED: 304,
+  PRIDE: 305,
+  ENVY: 306,
+  ATONEMENT: 307,
 } as const;
 export type SubClassKey = keyof typeof SubClass;
 export type SubClassId = (typeof SubClass)[SubClassKey];

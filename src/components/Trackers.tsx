@@ -1,4 +1,20 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+
+/**
+ * Splits dots or boxes into groups of five that never break inside a group;
+ * when a row runs out of room it wraps between groups.
+ */
+function inFives(items: ReactNode[], className: string): ReactNode[] {
+  const groups: ReactNode[] = [];
+  for (let i = 0; i < items.length; i += 5) {
+    groups.push(
+      <span key={i} className={className}>
+        {items.slice(i, i + 5)}
+      </span>,
+    );
+  }
+  return groups;
+}
 
 interface DotsProps {
   label?: string;
@@ -21,14 +37,14 @@ export function Dots({ label, value, max, min = 0, onChange, onLabelClick, title
     const clamped = Math.max(min, Math.min(max, v));
     if (clamped !== value) onChange(clamped);
   };
-  const dots = [];
+  const dots: ReactNode[] = [];
   for (let i = 0; i < max; i++) {
     const filled = i < value;
     dots.push(
       <button
         type="button"
         key={i}
-        className={`dot${filled ? ' filled' : ''}${i > 0 && i % 5 === 0 ? ' gap' : ''}`}
+        className={`dot${filled ? ' filled' : ''}`}
         aria-label={`${label ?? 'Rating'} ${i + 1}`}
         aria-pressed={filled}
         disabled={!onChange}
@@ -50,7 +66,7 @@ export function Dots({ label, value, max, min = 0, onChange, onLabelClick, title
         ) : (
           <span className="dots-label">{label}</span>
         ))}
-      <span className="dots">{dots}</span>
+      <span className="dots">{inFives(dots, 'dot-group')}</span>
     </div>
   );
 }
@@ -69,7 +85,7 @@ interface DamageProps {
  * Right-click heals the clicked box's kind of damage by one.
  */
 export function DamageTrack({ label, max, superficial, aggravated, onChange }: DamageProps) {
-  const boxes = [];
+  const boxes: ReactNode[] = [];
   for (let i = 0; i < max; i++) {
     const kind = i < aggravated ? 'agg' : i < aggravated + superficial ? 'sup' : 'empty';
     const click = () => {
@@ -87,7 +103,7 @@ export function DamageTrack({ label, max, superficial, aggravated, onChange }: D
       <button
         type="button"
         key={i}
-        className={`box ${kind}${i > 0 && i % 5 === 0 ? ' gap' : ''}`}
+        className={`box ${kind}`}
         aria-label={`${label} box ${i + 1}: ${kind === 'agg' ? 'aggravated' : kind === 'sup' ? 'superficial' : 'empty'}`}
         onClick={click}
         onContextMenu={heal}
@@ -101,7 +117,7 @@ export function DamageTrack({ label, max, superficial, aggravated, onChange }: D
       <div className="track-head">
         <span className="track-label">{label}</span>
       </div>
-      <div className="boxes">{boxes}</div>
+      <div className="boxes">{inFives(boxes, 'box-group')}</div>
     </div>
   );
 }
@@ -115,14 +131,14 @@ interface PoolProps {
 
 /** A pool of filled boxes (Blood, Humanity, Rage...). Click to set, right-click to spend one. */
 export function PoolTrack({ label, max, value, onChange }: PoolProps) {
-  const boxes = [];
+  const boxes: ReactNode[] = [];
   for (let i = 0; i < max; i++) {
     const full = i < value;
     boxes.push(
       <button
         type="button"
         key={i}
-        className={`box pool${full ? ' full' : ''}${i > 0 && i % 5 === 0 ? ' gap' : ''}`}
+        className={`box pool${full ? ' full' : ''}`}
         aria-label={`${label} ${i + 1}`}
         aria-pressed={full}
         onClick={() => onChange(i + 1 === value ? i : i + 1)}
@@ -141,7 +157,7 @@ export function PoolTrack({ label, max, value, onChange }: PoolProps) {
           {value}/{max}
         </span>
       </div>
-      <div className="boxes">{boxes}</div>
+      <div className="boxes">{inFives(boxes, 'box-group')}</div>
     </div>
   );
 }

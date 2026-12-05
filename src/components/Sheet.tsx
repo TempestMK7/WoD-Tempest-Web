@@ -1,11 +1,16 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import {
+  clampToLimits,
+  creedOf,
+  driveOf,
   flawsOf,
   generalAbility,
   getBaseMerit,
   hasConviction,
   hasRenown,
-  highestPowerRating,
+  maxBloodPotency,
+  maxDisciplineRating,
+  maxTraitRating,
   includedAbilities,
   maxResource,
   meritsOf,
@@ -62,6 +67,7 @@ import {
   type SubClassId,
   keysOf,
 } from '../data/types';
+import { CREEDS, CREED_FIELDS, DRIVES, DRIVE_REDEMPTIONS } from '../data/hunter';
 import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
 import { EdgesPanel } from './EdgesPanel';
@@ -98,10 +104,13 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
   const [abilityFilter, setAbilityFilter] = useState('');
   const [expanded, setExpanded] = useState<string[]>([]);
 
-  const update = (patch: Partial<CharacterData>) => onChange(recalculateHealth({ ...c, ...patch }));
+  // Anything a lowered rating no longer allows (Generation → Blood Potency → Attributes…) drops with it.
+  const update = (patch: Partial<CharacterData>) => onChange(recalculateHealth(clampToLimits({ ...c, ...patch })));
 
   const bp = powerRating(c, 'BLOOD_POTENCY');
-  const maxAttribute = Math.max(highestPowerRating(c), 5);
+  const maxAttribute = maxTraitRating(c);
+  const creed = creedOf(c);
+  const drive = driveOf(c);
   const spent = xpSpent(c);
   const powers = Object.keys(c.PowerRatings) as PowerKey[];
   const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && p !== 'CONVICTION' && !(RENOWN as readonly string[]).includes(p));
@@ -260,7 +269,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       <section className="panel">
         <div className="panel-head">
           <h2>
-            Attributes <span className="xp-tag">{xpAttributes(c)} xp</span>
+            Attributes <span className="xp-tag">({xpAttributes(c)} xp)</span>
           </h2>
           <button type="button" className="btn" onClick={() => setRoll({ type: 'attribute' })}>
             Roll
@@ -289,7 +298,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       <section className="panel">
         <div className="panel-head">
           <h2>
-            Skills <span className="xp-tag">{xpSkills(c)} xp</span>
+            Skills <span className="xp-tag">({xpSkills(c)} xp)</span>
           </h2>
           <button type="button" className="btn" onClick={() => setRoll({ type: 'skill' })}>
             Roll
@@ -370,7 +379,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel blood">
           <div className="panel-head">
             <h2>
-              Blood Potency <span className="xp-tag">{xpBloodPotency(c)} xp</span>
+              Blood Potency <span className="xp-tag">({xpBloodPotency(c)} xp)</span>
             </h2>
             <label className="field inline">
               <span>Generation</span>
@@ -388,7 +397,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               <Dots
                 label="Blood Potency"
                 value={bp}
-                max={Math.max(14 - c.Generation, 5)}
+                max={maxBloodPotency(c)}
                 min={1}
                 onChange={(v) => update({ PowerRatings: { ...c.PowerRatings, BLOOD_POTENCY: v } })}
               />
@@ -428,7 +437,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
 
           <div className="panel-head">
             <h2>
-              Disciplines <span className="xp-tag">{xpDisciplines(c)} xp</span>
+              Disciplines <span className="xp-tag">({xpDisciplines(c)} xp)</span>
             </h2>
             <button type="button" className="btn" onClick={() => setRoll({ type: 'discipline' })}>
               Roll
@@ -440,7 +449,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                 key={k}
                 label={`${GENERAL_ABILITY_LABELS[k]}${isClanDiscipline(k, c.MainClass) ? ' ◆' : ''}`}
                 value={generalAbility(c, k)}
-                max={Math.max(bp, 5)}
+                max={maxDisciplineRating(c)}
                 onChange={(v) => update({ GeneralAbilities: { ...c.GeneralAbilities, [k]: v } })}
                 onLabelClick={() => setRoll({ type: 'discipline', second: k })}
                 title={isClanDiscipline(k, c.MainClass) ? 'Clan discipline (cheaper)' : undefined}
@@ -455,7 +464,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel">
           <div className="panel-head">
             <h2>
-              Powers <span className="xp-tag">{xpPowerList(c, otherPowers)} xp</span>
+              Powers <span className="xp-tag">({xpPowerList(c, otherPowers)} xp)</span>
             </h2>
           </div>
           <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>
@@ -496,7 +505,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel conviction">
           <div className="panel-head">
             <h2>
-              Conviction <span className="xp-tag">{xpPowerList(c, ['CONVICTION'])} xp</span>
+              Conviction <span className="xp-tag">({xpPowerList(c, ['CONVICTION'])} xp)</span>
             </h2>
           </div>
           <div className="renown-grid">
@@ -515,6 +524,18 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                 onChange={(v) => update({ Resources: { ...c.Resources, DESPERATION: v } })}
               />
             </div>
+            <div className="stat-cards single">
+              <div className="stat-card">
+                <strong>Creed{creed ? `: ${CREEDS[creed]}` : ''}</strong>
+                <br />
+                {creed ? <>Desperation dice for: {CREED_FIELDS[creed]}</> : <span className="muted">Pick a creed in the header.</span>}
+              </div>
+              <div className="stat-card">
+                <strong>Drive{drive ? `: ${DRIVES[drive]}` : ''}</strong>
+                <br />
+                {drive ? <>Redemption from Despair: {DRIVE_REDEMPTIONS[drive]}</> : <span className="muted">Pick a drive in the header.</span>}
+              </div>
+            </div>
           </div>
           <p className="muted small">Tick Desperation in the roll window to add {resourceCount(c, 'DESPERATION')} desperation dice.</p>
         </section>
@@ -525,11 +546,10 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel renown">
           <div className="panel-head">
             <h2>
-              Renown <span className="xp-tag">{xpRenown(c)} xp</span>
+              Renown <span className="xp-tag">({xpRenown(c)} xp)</span>
             </h2>
             <div className="total-renown">
-              <span className="track-label">Total Renown</span>
-              <strong>{totalRenown(c)}</strong>
+              <span className="track-label">Total Renown</span> <strong>{totalRenown(c)}</strong>
             </div>
           </div>
           <div className="renown-grid">
@@ -642,7 +662,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       <section className="panel">
         <div className="panel-head">
           <h2>
-            Merits <span className="xp-tag">{xpMerits(c)} xp</span>
+            Merits <span className="xp-tag">({xpMerits(c)} xp)</span>
           </h2>
           <button type="button" className="btn" onClick={() => setAddMerit('merit')}>
             + Merit

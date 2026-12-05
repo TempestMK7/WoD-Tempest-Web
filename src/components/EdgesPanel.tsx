@@ -59,7 +59,7 @@ export function EdgesPanel({ character: c, update, onRoll }: Props) {
     <section className="panel edges">
       <div className="panel-head">
         <h2>
-          Edges <span className="xp-tag">{xpEdges(c)} xp</span>
+          Edges <span className="xp-tag">({xpEdges(c)} xp)</span>
         </h2>
         <button type="button" className="btn" onClick={() => setAdding(true)}>
           + Edge

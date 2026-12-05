@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampToLimits,
   createCharacter,
   includedAbilities,
   maxResource,
@@ -75,6 +76,31 @@ describe('experience', () => {
       { SelectedMerit: flaw.id, MeritValue: flaw.min, NoteContents: null, IsFree: false },
     ];
     expect(xpMerits(c)).toBe(6);
+  });
+});
+
+describe('limits from power ratings', () => {
+  it('lowers Blood Potency, then Attributes, Skills and Disciplines, when Generation rises', () => {
+    const c = createCharacter(CharacterType.VAMPIRE);
+    c.Generation = 6; // Blood Potency up to 8
+    c.PowerRatings.BLOOD_POTENCY = 8;
+    c.Attributes.STRENGTH = 8;
+    c.Skills.BRAWL = 7;
+    c.GeneralAbilities = { POTENCE: 8, FORTITUDE: 3 };
+    expect(clampToLimits(c)).toBe(c);
+    const later = clampToLimits({ ...c, Generation: 8 }); // now up to 6
+    expect(later.PowerRatings.BLOOD_POTENCY).toBe(6);
+    expect([later.Attributes.STRENGTH, later.Skills.BRAWL]).toEqual([6, 6]);
+    expect(later.GeneralAbilities).toEqual({ POTENCE: 6, FORTITUDE: 3 });
+    const thin = clampToLimits({ ...c, Generation: 13 });
+    expect([thin.PowerRatings.BLOOD_POTENCY, thin.Attributes.STRENGTH, thin.GeneralAbilities.POTENCE]).toEqual([5, 5, 5]);
+  });
+
+  it('keeps ratings another power still allows', () => {
+    const c = createCharacter(CharacterType.VAMPIRE);
+    c.PowerRatings = { BLOOD_POTENCY: 5, CONVICTION: 9 };
+    c.Attributes.WITS = 9;
+    expect(clampToLimits({ ...c, Generation: 13 }).Attributes.WITS).toBe(9);
   });
 });
 
