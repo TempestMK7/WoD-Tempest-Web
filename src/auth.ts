@@ -84,7 +84,8 @@ export class Auth {
   async signIn(): Promise<void> {
     const verifier = randomString();
     const state = randomString(24);
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state }));
+    // Remember where the player was (e.g. an invite link #/room/...) to come back to it.
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ verifier, state, hash: window.location.hash }));
     const url = new URL(`${this.config.authUrl}/oauth2/authorize`);
     url.search = new URLSearchParams({
       response_type: 'code',
@@ -105,10 +106,10 @@ export class Auth {
     const code = params.get('code');
     const error = params.get('error_description') ?? params.get('error');
     if (!code && !error) return null;
-    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-    if (error) return `Sign-in was cancelled or refused: ${error}`;
-    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as { verifier: string; state: string } | null;
+    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null') as { verifier: string; state: string; hash?: string } | null;
     sessionStorage.removeItem(PENDING_KEY);
+    window.history.replaceState(null, '', window.location.pathname + (pending?.hash || window.location.hash));
+    if (error) return `Sign-in was cancelled or refused: ${error}`;
     if (!pending || pending.state !== params.get('state')) return 'Sign-in could not be checked. Please try again.';
     try {
       writeSession(

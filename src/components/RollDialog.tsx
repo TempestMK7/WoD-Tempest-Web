@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { generalAbility, powerRating, resourceCount } from '../data/character';
 import { ATTRIBUTE_LABELS, GENERAL_ABILITY_LABELS, SKILL_LABELS, powerBonus, surgeBonus } from '../data/rules';
-import { type RollOptions, type RollType, availableModifiers, rollCommand, totalDice } from '../data/roll';
+import { type RollOptions, type RollType, availableModifiers, rollCommand, rollSplit, totalDice } from '../data/roll';
+import type { RollRequest } from '../../shared/dice';
 import {
   Attribute,
   type AttributeKey,
@@ -23,9 +24,11 @@ interface Props {
   initialAttribute?: AttributeKey;
   initialSecond?: AttributeKey | SkillKey | GeneralAbilityKey;
   onClose: () => void;
+  /** In a game room: send the roll to the chat (rolled by the server with V5 dice). */
+  onRollToChat?: (request: RollRequest) => void;
 }
 
-export function RollDialog({ character: c, type, ability, initialAttribute, initialSecond, onClose }: Props) {
+export function RollDialog({ character: c, type, ability, initialAttribute, initialSecond, onClose, onRollToChat }: Props) {
   const attributes = keysOf(Attribute);
   const secondOptions = useMemo((): { key: string; label: string }[] => {
     if (type === 'attribute') return attributes.map((k) => ({ key: k, label: `${ATTRIBUTE_LABELS[k]} (${c.Attributes[k]})` }));
@@ -47,6 +50,7 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
   const [form, setForm] = useState<'none' | 'glabro' | 'crinos'>('none');
   const [other, setOther] = useState('');
   const [copied, setCopied] = useState(false);
+  const [difficulty, setDifficulty] = useState('');
 
   const options: RollOptions = {
     type,
@@ -64,6 +68,24 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
   const dice = totalDice(c, options);
   const command = rollCommand(c, options);
   const bp = powerRating(c, 'BLOOD_POTENCY');
+  const split = rollSplit(c, options);
+  const label =
+    type === 'ability' && ability
+      ? ability.name
+      : [
+          ATTRIBUTE_LABELS[attribute],
+          type === 'attribute'
+            ? ATTRIBUTE_LABELS[second as AttributeKey]
+            : type === 'skill'
+              ? SKILL_LABELS[second as SkillKey]
+              : GENERAL_ABILITY_LABELS[second as GeneralAbilityKey],
+        ]
+          .filter(Boolean)
+          .join(' + ');
+  const toChat = () => {
+    onRollToChat?.({ ...split, difficulty: Number.parseInt(difficulty, 10) || 0, label });
+    onClose();
+  };
 
   const copy = async () => {
     try {
@@ -147,13 +169,28 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
         </label>
       </div>
 
-      <div className="roll-result">
-        <div className="roll-total">{dice} dice</div>
-        <code className="roll-command">{command}</code>
-        <button type="button" className="btn primary" onClick={copy}>
-          {copied ? 'Copied!' : 'Copy to clipboard'}
-        </button>
-      </div>
+      {onRollToChat ? (
+        <div className="roll-result">
+          <label className="other-mod">
+            <span>Difficulty (optional)</span>
+            <input type="number" inputMode="numeric" min={0} value={difficulty} placeholder="—" onChange={(e) => setDifficulty(e.target.value)} />
+          </label>
+          <div className="roll-total">
+            {split.pool} dice{split.hunger > 0 ? `, ${split.hunger} of them Hunger` : ''}
+          </div>
+          <button type="button" className="btn primary" onClick={toChat}>
+            Roll in chat
+          </button>
+        </div>
+      ) : (
+        <div className="roll-result">
+          <div className="roll-total">{dice} dice</div>
+          <code className="roll-command">{command}</code>
+          <button type="button" className="btn primary" onClick={copy}>
+            {copied ? 'Copied!' : 'Copy to clipboard'}
+          </button>
+        </div>
+      )}
     </Dialog>
   );
 }

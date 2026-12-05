@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { CfnOutput, Duration, RemovalPolicy, SecretValue, Stack, type StackProps } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
-import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -28,6 +28,7 @@ export class BackendStack extends Stack {
   readonly apiUrl: string;
   readonly authUrl: string;
   readonly clientId: string;
+  readonly liveUrl: string;
 
   constructor(scope: Construct, id: string, props: BackendStackProps) {
     super(scope, id, props);
@@ -42,6 +43,24 @@ export class BackendStack extends Stack {
       partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'characterId', type: dynamodb.AttributeType.STRING },
       billing: dynamodb.Billing.onDemand(),
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: prod },
+      deletionProtection: prod,
+      removalPolicy: prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+
+    // Game rooms: the room, its members, its chat log and open WebSockets (see server/src/games-dynamo.ts).
+    const games = new dynamodb.TableV2(this, 'Games', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billing: dynamodb.Billing.onDemand(),
+      timeToLiveAttribute: 'expiresAt',
+      globalSecondaryIndexes: [
+        {
+          indexName: 'byUser',
+          partitionKey: { name: 'gsi1pk', type: dynamodb.AttributeType.STRING },
+          sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
+        },
+      ],
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: prod },
       deletionProtection: prod,
       removalPolicy: prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
@@ -93,8 +112,7 @@ export class BackendStack extends Stack {
 
     const hosted = pool.addDomain('Hosted', { cognitoDomain: { domainPrefix: `wodtempest-${s.stage}` } });
 
-    const fn = new nodejs.NodejsFunction(this, 'Api', {
-      entry: repo('server/src/handler.ts'),
+    const functionDefaults = {
       handler: 'handler',
       runtime: lambda.Runtime.NODEJS_22_X,
       architecture: lambda.Architecture.ARM_64,
@@ -103,11 +121,49 @@ export class BackendStack extends Stack {
       projectRoot: repo(''),
       depsLockFilePath: repo('package-lock.json'),
       // The AWS SDK is bundled, so what runs is what was tested.
-      bundling: { minify: true, sourceMap: true, target: 'node22', externalModules: [] },
-      environment: { TABLE_NAME: table.tableName, NODE_OPTIONS: '--enable-source-maps' },
+      bundling: { minify: true, sourceMap: true, target: 'node22', externalModules: [] as string[] },
+    };
+
+    // Live updates for rooms: a WebSocket API. Its function checks the player's token and membership on connect.
+    const liveFn = new nodejs.NodejsFunction(this, 'Live', {
+      ...functionDefaults,
+      entry: repo('server/src/live.ts'),
+      environment: {
+        GAMES_TABLE: games.tableName,
+        USER_POOL_ID: pool.userPoolId,
+        CLIENT_ID: client.userPoolClientId,
+        NODE_OPTIONS: '--enable-source-maps',
+      },
+      logGroup: new logs.LogGroup(this, 'LiveLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
+    });
+    games.grantReadWriteData(liveFn);
+    const liveIntegration = new WebSocketLambdaIntegration('Live', liveFn);
+    const live = new apigw.WebSocketApi(this, 'LiveApi', {
+      connectRouteOptions: { integration: liveIntegration },
+      disconnectRouteOptions: { integration: liveIntegration },
+      defaultRouteOptions: { integration: liveIntegration },
+    });
+    const liveStage = new apigw.WebSocketStage(this, 'LiveStage', {
+      webSocketApi: live,
+      stageName: 'live',
+      autoDeploy: true,
+      throttle: { rateLimit: 20, burstLimit: 40 },
+    });
+
+    const fn = new nodejs.NodejsFunction(this, 'Api', {
+      ...functionDefaults,
+      entry: repo('server/src/handler.ts'),
+      environment: {
+        TABLE_NAME: table.tableName,
+        GAMES_TABLE: games.tableName,
+        WS_MANAGEMENT_URL: liveStage.callbackUrl,
+        NODE_OPTIONS: '--enable-source-maps',
+      },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
     });
     table.grantReadWriteData(fn);
+    games.grantReadWriteData(fn);
+    liveStage.grantManagementApiAccess(fn);
 
     const certificate = new acm.Certificate(this, 'ApiCertificate', { domainName: domains.api, validation: acm.CertificateValidation.fromDns(zone) });
     const apiDomain = new apigw.DomainName(this, 'ApiDomain', { domainName: domains.api, certificate });
@@ -115,7 +171,7 @@ export class BackendStack extends Stack {
     const api = new apigw.HttpApi(this, 'Http', {
       corsPreflight: {
         allowOrigins: origins,
-        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.DELETE],
+        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST, apigw.CorsHttpMethod.PUT, apigw.CorsHttpMethod.DELETE],
         allowHeaders: ['authorization', 'content-type'],
         maxAge: Duration.hours(1),
       },
@@ -134,6 +190,13 @@ export class BackendStack extends Stack {
       integration,
       authorizer,
     });
+    api.addRoutes({ path: '/rooms', methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST], integration, authorizer });
+    api.addRoutes({
+      path: '/rooms/{proxy+}',
+      methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.DELETE],
+      integration,
+      authorizer,
+    });
 
     // A ceiling on requests, so a runaway script cannot run up a bill.
     const stage = api.defaultStage?.node.defaultChild as apigw.CfnStage;
@@ -148,6 +211,7 @@ export class BackendStack extends Stack {
     this.apiUrl = `https://${domains.api}`;
     this.authUrl = hosted.baseUrl();
     this.clientId = client.userPoolClientId;
+    this.liveUrl = liveStage.url;
 
     new CfnOutput(this, 'ApiUrl', { value: this.apiUrl });
     new CfnOutput(this, 'AuthUrl', { value: this.authUrl });
@@ -155,5 +219,7 @@ export class BackendStack extends Stack {
     new CfnOutput(this, 'UserPoolId', { value: pool.userPoolId });
     new CfnOutput(this, 'GoogleRedirectUri', { value: `${this.authUrl}/oauth2/idpresponse` });
     new CfnOutput(this, 'TableName', { value: table.tableName });
+    new CfnOutput(this, 'GamesTableName', { value: games.tableName });
+    new CfnOutput(this, 'LiveUrl', { value: this.liveUrl });
   }
 }

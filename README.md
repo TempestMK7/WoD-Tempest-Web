@@ -12,6 +12,8 @@ It began as a port of an earlier Unity app. The rules data (merits, flaws and di
 - Merits and flaws picked from the rules list, with notes and a "free" toggle
 - Dice-pool builder that produces the `/r` command for the dice bot (hunger dice, rage dice, desperation, blood surge, forms...)
 - Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
+- Import a `.txt` save from the old Unity app
+- **Game rooms**: a host creates a room and shares its invite link; players join with one of their characters. Everyone shares a live chat log with dice rolled on the server using **Vampire: The Masquerade 5th edition** rules (hunger dice, criticals, messy criticals, bestial failures, difficulty and margin, Willpower rerolls, Rouse checks). Players roll straight from their sheet into the chat; the host can view every player's sheet. Chat commands: `/r 6 h2 d3 Label` and `/rouse`
 
 ## Develop
 
@@ -37,7 +39,9 @@ With no backend configured, the app runs in **local mode**: characters are kept 
 | `src/data/` | Rules: types, labels, XP costs, derived values, dice pools. `generated/` is converted rules data. |
 | `src/components/` | The sheet, trackers and dialogs (React) |
 | `src/auth.ts`, `src/store.ts` | Google sign-in (Cognito, code flow with PKCE) and character storage (API or local) |
-| `server/src/` | The character API (one Lambda): `characters.ts` is the logic, `handler.ts` the AWS glue |
+| `src/rooms.ts`, `src/components/RoomView.tsx`, `ChatLog.tsx` | Game rooms in the browser (API + WebSocket, or local) |
+| `shared/dice.ts` | V5 dice rules, used by the server and the browser |
+| `server/src/` | The API: `characters.ts` and `rooms.ts` are the logic (no AWS), `handler.ts` (HTTP), `live.ts` (WebSocket) and `games-dynamo.ts` are the AWS glue |
 | `infra/` | AWS CDK: `Backend` stack (Cognito, DynamoDB, HTTP API, Lambda) and `Web` stack (S3, CloudFront, DNS) |
 
 ## Architecture
@@ -47,7 +51,9 @@ browser ──► CloudFront ─► S3 (site + /config.json)
    │
    ├──► Cognito hosted sign-in ─► Google
    │
-   └──► api.<domain> (HTTP API, JWT check) ─► Lambda ─► DynamoDB (userId + characterId)
+   ├──► api.<domain> (HTTP API, JWT check) ─► Lambda ─► DynamoDB: Characters, Games
+   │                                              │
+   └──► WebSocket API (live room events) ◄────────┘ (Lambda checks the token on connect)
 ```
 
 Two stages: `dev` serves `dev.wodtempest.com` / `api.dev.wodtempest.com`, `prod` serves `wodtempest.com` / `api.wodtempest.com`. Everything is in us-east-1.
@@ -60,6 +66,13 @@ API (all routes need a signed-in player; each player only sees their own charact
 | `GET /characters/{id}` | one character with its sheet |
 | `PUT /characters/{id}` | `{ version, data }`: version 0 creates, otherwise the version you loaded (409 if it changed since) |
 | `DELETE /characters/{id}` | delete |
+| `GET/POST /rooms` | my rooms / create a room |
+| `GET/DELETE /rooms/{id}` | room, members and recent messages / close (host) |
+| `POST /rooms/{id}/join`, `/leave`, `/remove` | membership (remove: host) |
+| `GET/POST /rooms/{id}/messages` | older messages / chat, a roll, a Rouse check or a Willpower reroll |
+| `GET /rooms/{id}/sheets/{userId}` | a member's sheet (the host, or the player themself) |
+
+Room events (new messages, members) are pushed over the WebSocket API: `wss://…/live?room=<id>&token=<access token>`.
 
 ## Deploy
 

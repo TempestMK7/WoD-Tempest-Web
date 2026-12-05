@@ -67,15 +67,30 @@ export function totalDice(c: CharacterData, o: RollOptions): number {
   return total;
 }
 
+/**
+ * Hunger (0-5) for a character with a blood pool: every fifth of the pool that
+ * is missing is one hunger die. 0 for characters without blood.
+ */
+export function hungerOf(c: CharacterData): number {
+  const maxBlood = maxResource(c, 'BLOOD');
+  const perDie = Math.floor(maxBlood / 5);
+  if (perDie <= 0) return 0;
+  const missing = maxBlood - resourceCount(c, 'BLOOD');
+  return Math.max(0, Math.min(5, Math.floor(missing / perDie)));
+}
+
+/** The pool for a V5 roll in a game room: total dice and how many are hunger dice. */
+export function rollSplit(c: CharacterData, o: RollOptions): { pool: number; hunger: number } {
+  const pool = Math.max(1, totalDice(c, o));
+  return { pool, hunger: Math.min(hungerOf(c), pool) };
+}
+
 /** The roll command to paste into chat. */
 export function rollCommand(c: CharacterData, o: RollOptions): string {
   const dice = totalDice(c, o);
   switch (c.CharacterType) {
     case CharacterType.VAMPIRE: {
-      const maxBlood = maxResource(c, 'BLOOD');
-      const perDie = Math.floor(maxBlood / 5);
-      const missing = maxBlood - resourceCount(c, 'BLOOD');
-      const hunger = perDie > 0 ? Math.max(0, Math.min(Math.floor(missing / perDie), dice)) : 0;
+      const hunger = Math.max(0, Math.min(hungerOf(c), dice));
       const vampire = dice - hunger;
       return `/r ${vampire}dv${hunger > 0 ? ` + ${hunger}dg` : ''}`;
     }

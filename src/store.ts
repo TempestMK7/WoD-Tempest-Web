@@ -1,5 +1,6 @@
 // Where characters are kept: the server (signed in) or this browser (local mode,
 // used when no backend is configured, e.g. in development).
+import { ApiError as StoreError, apiCall } from './api';
 import type { Auth } from './auth';
 import { parseCharacter } from './data/character';
 import type { CharacterData } from './data/types';
@@ -18,20 +19,7 @@ export interface LoadedCharacter extends CharacterSummary {
   data: CharacterData;
 }
 
-export class StoreError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-  get isConflict() {
-    return this.status === 409;
-  }
-  get needsSignIn() {
-    return this.status === 401;
-  }
-}
+export { ApiError as StoreError } from './api';
 
 export interface CharacterStore {
   list(): Promise<CharacterSummary[]>;
@@ -53,23 +41,8 @@ export class ApiStore implements CharacterStore {
     private auth: Auth,
   ) {}
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const token = await this.auth.accessToken();
-    if (!token) throw new StoreError('Your sign-in has expired. Please sign in again.', 401);
-    let r: Response;
-    try {
-      r = await fetch(`${this.apiUrl}${path}`, {
-        method,
-        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-    } catch {
-      throw new StoreError('Could not reach the server. Check your connection.', 0);
-    }
-    if (r.status === 204) return undefined as T;
-    const json = (await r.json().catch(() => ({}))) as T & { error?: string };
-    if (!r.ok) throw new StoreError(json.error ?? `The server said ${r.status}.`, r.status);
-    return json;
+  private call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return apiCall<T>(this.apiUrl, this.auth, method, path, body);
   }
 
   async list() {

@@ -31,6 +31,7 @@ export function build(app: App) {
     apiUrl: backend.apiUrl,
     authUrl: backend.authUrl,
     clientId: backend.clientId,
+    liveUrl: backend.liveUrl,
   });
   return { backend };
 }

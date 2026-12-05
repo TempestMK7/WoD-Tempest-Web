@@ -11,7 +11,7 @@ Guidance for Claude Code when working in this repository.
 ## Commands
 
 - `npm test`: app and server tests (vitest). `npm run build`: type-check and build.
-- `cd infra && npm test`: synthesizes both stages and checks the templates (bundles the Lambda too).
+- `cd infra && npm test`: synthesizes both stages and checks the templates (bundles the Lambdas too).
 - `npm run convert-data`: regenerate `src/data/generated/` from the Unity project (sibling folder `../WoD-Tempest`, or pass a path).
 
 ## AWS
@@ -25,4 +25,5 @@ Guidance for Claude Code when working in this repository.
 - This is a web-only project (no mobile apps): a custom character sheet for the owner's World of Darkness games.
 - Characters will combine **World of Darkness and Chronicles of Darkness** rules. Each character has a base creature type (`CharacterType`), but the goal is **multi-classing**: a creature may hold powers from several systems. So the sheet shows panels from the powers a character *has* (`PowerRatings` keys), never from its creature type alone. Keep new rules keyed by power, not by creature type.
 - The owner is **expanding on the official rules** (power scaling in particular). Treat the rules in `src/data/` as house rules, not as the published books.
-- Characters are stored on the backend (Google sign-in). Compatibility with the Unity app's save files is not required.
+- Characters are stored on the backend (Google sign-in). Unity `.txt` saves can be imported from the home page; full compatibility with the Unity format is not required beyond that.
+- Game rooms replace Foundry for the owner's games: all dice use **Vampire: The Masquerade 5th edition** rules (`shared/dice.ts`), rolled on the server. Hunger comes from the house blood pool rule (`hungerOf` in `src/data/roll.ts`).
