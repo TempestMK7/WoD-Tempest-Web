@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { evaluate, normalizeRequest, parseRollCommand, roll, rouse, secureD10, willpowerReroll, willpowerTargets } from './dice';
+import {
+  evaluate,
+  normalizeRequest,
+  parseRollCommand,
+  roll,
+  rollPlain,
+  rouse,
+  secureD10,
+  secureDie,
+  willpowerReroll,
+  willpowerTargets,
+} from './dice';
 
 const seq = (...values: number[]) => {
   let i = 0;
@@ -47,9 +58,11 @@ describe('V5 dice', () => {
   });
 
   it('keeps requests in range', () => {
-    expect(normalizeRequest({ pool: 0, hunger: 9 })).toMatchObject({ pool: 1, hunger: 1 });
-    expect(normalizeRequest({ pool: 99, hunger: 9, difficulty: -2 })).toMatchObject({ pool: 30, hunger: 5, difficulty: 0 });
-    expect(normalizeRequest({ pool: 'x' as unknown as number })).toMatchObject({ pool: 1 });
+    expect(normalizeRequest({ pool: 0, hunger: 9 })).toMatchObject({ system: 'v5', regular: 0, special: 1 });
+    expect(normalizeRequest({ pool: 99, hunger: 9, difficulty: -2 })).toMatchObject({ regular: 25, special: 5, difficulty: 0 });
+    expect(normalizeRequest({ pool: 'x' as unknown as number })).toMatchObject({ regular: 1, special: 0 });
+    expect(normalizeRequest({ system: 'w5', regular: 40, special: 9 })).toMatchObject({ system: 'w5', regular: 25, special: 5 });
+    expect(normalizeRequest({ system: 'nope' as 'v5', regular: 0, special: 0 })).toMatchObject({ system: 'v5', regular: 1, special: 0 });
   });
 
   it('rerolls up to three failed regular dice for Willpower, never hunger dice', () => {
@@ -74,14 +87,43 @@ describe('V5 dice', () => {
     for (let f = 1; f <= 10; f++) expect(counts[f]).toBeGreaterThan(1700);
   });
 
-  it('parses chat roll commands', () => {
+  it('parses chat roll commands written like the roll window', () => {
     expect(parseRollCommand('hello')).toBeNull();
-    expect(parseRollCommand('/r 6 h2 d3 Dexterity + Stealth')).toEqual({
-      roll: { pool: 6, hunger: 2, difficulty: 3, label: 'Dexterity + Stealth' },
+    expect(parseRollCommand('/r 1dv')).toEqual({ roll: { system: 'v5', regular: 1, special: 0, difficulty: 0, label: '1dv' } });
+    expect(parseRollCommand('/r 1dv + 1dg')).toEqual({ roll: { system: 'v5', regular: 1, special: 1, difficulty: 0, label: '1dv + 1dg' } });
+    expect(parseRollCommand('/r 5dv+2dg diff 3 Dexterity + Stealth')).toEqual({
+      roll: { system: 'v5', regular: 5, special: 2, difficulty: 3, label: 'Dexterity + Stealth' },
     });
-    expect(parseRollCommand('/roll 4')).toEqual({ roll: { pool: 4, hunger: 0, difficulty: 0, label: '' } });
+    expect(parseRollCommand('/r 1dw + 1dr')).toMatchObject({ roll: { system: 'w5', regular: 1, special: 1 } });
+    expect(parseRollCommand('/r 1dh + 1dd')).toMatchObject({ roll: { system: 'h5', regular: 1, special: 1 } });
+    expect(parseRollCommand('/roll 2DG')).toMatchObject({ roll: { system: 'v5', regular: 0, special: 2 } });
+    expect(parseRollCommand('/r 3d6')).toEqual({ plain: { groups: [{ count: 3, sides: 6 }], modifier: 0, label: '3d6' } });
+    expect(parseRollCommand('/r 1d20 + 1d4 - 1 Damage')).toEqual({
+      plain: { groups: [{ count: 1, sides: 20 }, { count: 1, sides: 4 }], modifier: -1, label: 'Damage' },
+    });
     expect(parseRollCommand('/rouse')).toEqual({ rouse: true });
-    expect(parseRollCommand('/r')).toHaveProperty('error');
-    expect(parseRollCommand('/r lots')).toHaveProperty('error');
+    for (const bad of ['/r', '/r lots', '/r 6', '/r 1dv + 1dr', '/r 3d6 + 1dv', '/r 6dg', '/r 31dv', '/r 1dx', '/r 5dv + 2', '/r 3d1', '/r 3d6 diff 2']) {
+      expect(parseRollCommand(bad), bad).toHaveProperty('error');
+    }
+  });
+
+  it('applies each game\'s special dice', () => {
+    expect(evaluate([10, 4], [10], 0, '', 'w5').outcome).toBe('critical'); // no messy criticals outside Vampire
+    expect(evaluate([2, 3], [1], 0, '', 'h5').outcome).toBe('total-failure');
+    expect(evaluate([2, 3], [1], 0, '', 'h5').hungerOnes).toBe(true);
+    expect(evaluate([7], [1, 2], 0, '', 'w5').brutal).toBe(true);
+    expect(evaluate([7], [1, 6], 0, '', 'w5').brutal).toBe(false);
+    const r = roll({ system: 'w5', regular: 3, special: 2 }, seq(6));
+    expect(r).toMatchObject({ system: 'w5', regular: [6, 6, 6], hunger: [6, 6] });
+    expect(willpowerReroll(evaluate([1], [1], 0, '', 'h5'), seq(7))).toMatchObject({ system: 'h5', regular: [7] });
+  });
+
+  it('adds up plain dice', () => {
+    const r = rollPlain({ groups: [{ count: 3, sides: 6 }], modifier: 2, label: 'x' }, (s) => s);
+    expect(r).toEqual({ kind: 'plain', label: 'x', groups: [{ sides: 6, dice: [6, 6, 6] }], modifier: 2, total: 20 });
+    const counts = new Array(7).fill(0);
+    for (let i = 0; i < 6000; i++) counts[secureDie(6)]++;
+    expect(counts[0]).toBe(0);
+    for (let f = 1; f <= 6; f++) expect(counts[f]).toBeGreaterThan(850);
   });
 });

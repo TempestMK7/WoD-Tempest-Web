@@ -80,8 +80,12 @@ describe('rooms', () => {
     const m = (r.body as { message: Message }).message;
     expect(m.kind).toBe('roll');
     expect(m.dice).toMatchObject({ kind: 'roll', regular: [10, 10, 1], hunger: [6], successes: 5, outcome: 'critical', margin: 3 });
-    const cmd = await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r 2 h1 Guard notices' });
-    expect((cmd.body as { message: Message }).message).toMatchObject({ kind: 'roll', text: 'Guard notices' });
+    const cmd = await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r 1dv + 1dg Guard notices' });
+    expect((cmd.body as { message: Message }).message).toMatchObject({ kind: 'roll', text: 'Guard notices', dice: { system: 'v5', regular: [expect.any(Number)], hunger: [expect.any(Number)] } });
+    const wolf = await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r 1dw + 1dr' });
+    expect((wolf.body as { message: Message }).message).toMatchObject({ text: '1dw + 1dr', dice: { system: 'w5' } });
+    const plain = await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r 2d6 + 1' });
+    expect((plain.body as { message: Message }).message.dice).toMatchObject({ kind: 'plain', groups: [{ sides: 6, dice: [expect.any(Number), expect.any(Number)] }] });
     expect((await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r nope' })).status).toBe(400);
   });
 

@@ -1,7 +1,8 @@
 // Dice-pool builder, ported from RollWindow.cs. Produces a chat roll command
-// such as "/r 5dv + 2dg" for the dice bot the table uses.
+// such as "/r 5dv + 2dg", which the game rooms understand too.
 import { generalAbility, maxResource, powerRating, resourceCount } from './character';
 import { powerBonus, surgeBonus } from './rules';
+import { type DiceSystem, MAX_SPECIAL, rollFormula } from '../../shared/dice';
 import {
   type AttributeKey,
   type BaseSpecificAbility,
@@ -79,28 +80,22 @@ export function hungerOf(c: CharacterData): number {
   return Math.max(0, Math.min(5, Math.floor(missing / perDie)));
 }
 
-/** The pool for a V5 roll in a game room: total dice and how many are hunger dice. */
-export function rollSplit(c: CharacterData, o: RollOptions): { pool: number; hunger: number } {
-  const pool = Math.max(1, totalDice(c, o));
-  return { pool, hunger: Math.min(hungerOf(c), pool) };
-}
-
-/** The roll command to paste into chat. */
-export function rollCommand(c: CharacterData, o: RollOptions): string {
-  const dice = totalDice(c, o);
+/** The dice for this roll, by the character's game: regular dice plus Hunger, Rage or Desperation dice. */
+export function rollTerms(c: CharacterData, o: RollOptions): { system: DiceSystem; regular: number; special: number } {
+  const dice = Math.max(0, totalDice(c, o));
   switch (c.CharacterType) {
     case CharacterType.VAMPIRE: {
       const hunger = Math.max(0, Math.min(hungerOf(c), dice));
-      const vampire = dice - hunger;
-      return `/r ${vampire}dv${hunger > 0 ? ` + ${hunger}dg` : ''}`;
+      return { system: 'v5', regular: dice - hunger, special: hunger };
     }
-    case CharacterType.WEREWOLF: {
-      const rage = 5 - resourceCount(c, 'RAGE');
-      return `/r ${dice}dw${rage > 0 ? ` + ${rage}dr` : ''}`;
-    }
-    default: {
-      const desp = o.desperation ? ` + ${resourceCount(c, 'DESPERATION')}dd` : '';
-      return `/r ${dice}dh${desp}`;
-    }
+    case CharacterType.WEREWOLF:
+      return { system: 'w5', regular: dice, special: Math.max(0, Math.min(MAX_SPECIAL, 5 - resourceCount(c, 'RAGE'))) };
+    default:
+      return { system: 'h5', regular: dice, special: o.desperation ? Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'DESPERATION'))) : 0 };
   }
+}
+
+/** The roll command for chat, e.g. "/r 5dv + 2dg". Typing it in a game room rolls the same dice. */
+export function rollCommand(c: CharacterData, o: RollOptions): string {
+  return `/r ${rollFormula(rollTerms(c, o))}`;
 }

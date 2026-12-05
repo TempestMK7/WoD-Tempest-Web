@@ -13,7 +13,8 @@ import {
 } from './character';
 import { MERITS } from './generated/merits';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
-import { rollCommand, totalDice } from './roll';
+import { rollCommand, rollTerms, totalDice } from './roll';
+import { parseRollCommand } from '../../shared/dice';
 import { abilityCostPerDot } from './rules';
 import { CharacterType, MainClass, Skill } from './types';
 
@@ -162,5 +163,13 @@ describe('roll commands', () => {
     const o = { type: 'attribute' as const, attribute: 'WITS' as const, second: 'RESOLVE' as const };
     expect(rollCommand(c, o)).toBe('/r 2dh');
     expect(rollCommand(c, { ...o, desperation: true })).toBe('/r 2dh + 3dd');
+  });
+
+  it('writes commands the chat rolls the same way', () => {
+    const c = createCharacter(CharacterType.WEREWOLF);
+    c.Resources.RAGE = 2;
+    const o = { type: 'attribute' as const, attribute: 'STRENGTH' as const, second: 'DEXTERITY' as const };
+    const parsed = parseRollCommand(rollCommand(c, o));
+    expect(parsed).toMatchObject({ roll: { ...rollTerms(c, o) } });
   });
 });

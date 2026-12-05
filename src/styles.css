@@ -858,7 +858,11 @@ textarea {
 
 .save-status {
   min-width: 6rem;
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  white-space: nowrap;
 }
 
 
@@ -1114,6 +1118,14 @@ fieldset.sheet:disabled .box {
   box-shadow: 0 0 8px #d9b77966;
 }
 
+.die.plain {
+  width: auto;
+  min-width: 28px;
+  padding: 0 4px;
+  border-color: #8a7a6a;
+  color: var(--ink);
+}
+
 .die.skull {
   font-size: 1.05rem;
   border-color: #ff5a6a;
@@ -1293,11 +1305,6 @@ fieldset.sheet:disabled .box {
   margin-top: 1rem;
 }
 
-.file-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: -0.5rem;
-}
 
 .account {
   flex-wrap: wrap;
