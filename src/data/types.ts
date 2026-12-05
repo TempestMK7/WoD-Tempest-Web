@@ -1,0 +1,259 @@
+// Identifiers mirror the C# enums in the Unity project so that save files are
+// interchangeable: enum-valued fields are stored as numbers, and dictionary keys
+// are stored as enum names (that is how Newtonsoft.Json writes them).
+
+export const CharacterType = {
+  HUMAN: 0,
+  VAMPIRE: 1,
+  WEREWOLF: 2,
+  HUNTER: 3,
+  CHANGELING: 4,
+  SIN_EATER: 5,
+  MAGE: 6,
+  MUMMY: 7,
+  DEMON: 8,
+  PROMETHEAN: 9,
+  BEAST: 10,
+} as const;
+export type CharacterTypeKey = keyof typeof CharacterType;
+export type CharacterTypeId = (typeof CharacterType)[CharacterTypeKey];
+
+export const Attribute = {
+  STRENGTH: 1,
+  DEXTERITY: 2,
+  STAMINA: 3,
+  CHARISMA: 4,
+  MANIPULATION: 5,
+  COMPOSURE: 6,
+  INTELLIGENCE: 7,
+  WITS: 8,
+  RESOLVE: 9,
+} as const;
+export type AttributeKey = keyof typeof Attribute;
+
+export const Skill = {
+  ATHLETICS: 1,
+  BRAWL: 2,
+  CRAFT: 3,
+  DRIVE: 4,
+  FIREARMS: 5,
+  LARCENY: 6,
+  MELEE: 7,
+  STEALTH: 8,
+  SURVIVAL: 9,
+  ANIMAL_KEN: 10,
+  ETIQUETTE: 11,
+  INSIGHT: 12,
+  INTIMIDATION: 13,
+  LEADERSHIP: 14,
+  PERFORMANCE: 15,
+  PERSUASION: 16,
+  STREETWISE: 17,
+  SUBTERFUGE: 18,
+  ACADEMICS: 19,
+  AWARENESS: 20,
+  FINANCE: 21,
+  INVESTIGATION: 22,
+  MEDICINE: 23,
+  OCCULT: 24,
+  POLITICS: 25,
+  SCIENCE: 26,
+  TECHNOLOGY: 27,
+} as const;
+export type SkillKey = keyof typeof Skill;
+export type SkillId = (typeof Skill)[SkillKey];
+
+export const Power = {
+  BLOOD_POTENCY: 101,
+  GLORY: 201,
+  HONOR: 202,
+  WISDOM: 203,
+  CONVICTION: 301,
+  WYRD: 401,
+  SYNERGY: 501,
+  GNOSIS: 601,
+  AB: 701,
+  BA: 702,
+  KA: 703,
+  REN: 704,
+  SHEUT: 705,
+  PRIMUM: 801,
+  AZOTH: 901,
+  LAIR: 1001,
+} as const;
+export type PowerKey = keyof typeof Power;
+
+export const Resource = {
+  BLOOD: 1,
+  RAGE: 2,
+  DESPERATION: 3,
+  GLAMOUR: 4,
+  PLASM: 5,
+  MANA: 6,
+  SEKHEM: 7,
+  AETHER: 8,
+  PYROS: 9,
+  SATIETY: 10,
+} as const;
+export type ResourceKey = keyof typeof Resource;
+
+export const Soul = {
+  HUMANITY: 101,
+  HARANO: 201,
+  HAUGLOSK: 202,
+  CLARITY: 401,
+  WISDOM: 601,
+  MEMORY: 701,
+  COVER: 801,
+  PILGRIMAGE: 901,
+} as const;
+export type SoulKey = keyof typeof Soul;
+
+export const GeneralAbility = {
+  ANIMALISM: 101,
+  AUSPEX: 102,
+  BLOOD_SORCERY: 103,
+  CELERITY: 104,
+  DOMINATE: 105,
+  FORTITUDE: 106,
+  NECROMANCY: 107,
+  OBFUSCATE: 108,
+  POTENCE: 109,
+  PRESENCE: 110,
+  PROTEAN: 111,
+  SHADOW: 112,
+} as const;
+export type GeneralAbilityKey = keyof typeof GeneralAbility;
+
+export const MainClass = {
+  BANU_HAQIM: 101,
+  BRUJAH: 102,
+  CAITIFF: 103,
+  GANGREL: 104,
+  HECATA: 105,
+  LASOMBRA: 106,
+  MALKAVIAN: 107,
+  MINISTRY: 108,
+  NOSFERATU: 109,
+  RAVNOS: 110,
+  SALUBRI: 111,
+  TOREADOR: 112,
+  TREMERE: 113,
+  TZIMISCE: 114,
+  VENTRUE: 115,
+} as const;
+export type MainClassKey = keyof typeof MainClass;
+export type MainClassId = (typeof MainClass)[MainClassKey];
+
+export const SubClass = {
+  ALLEYCAT: 101,
+  BAGGER: 102,
+  BLOOD_LEECH: 103,
+  CLEAVER: 104,
+  CONSENSUALIST: 105,
+  EXTORTIONIST: 106,
+  FARMER: 107,
+  GRAVEROBBER: 108,
+  GRIM_REAPER: 109,
+  MONTERO: 110,
+  OSIRIS: 111,
+  PURSUER: 112,
+  ROADSIDE_KILLER: 113,
+  SANDMAN: 114,
+  SCENE_QUEEN: 115,
+  SIREN: 116,
+  TITHE_COLLECTOR: 117,
+  TRAPDOOR: 118,
+} as const;
+export type SubClassKey = keyof typeof SubClass;
+export type SubClassId = (typeof SubClass)[SubClassKey];
+
+export interface BaseMerit {
+  id: number;
+  key: string;
+  characterType: number;
+  header: string;
+  isFlaw: boolean;
+  min: number;
+  max: number;
+  name: string;
+  description: string;
+}
+
+export interface BaseSpecificAbility {
+  id: number;
+  key: string;
+  requiredPowers: Partial<Record<PowerKey, number>>;
+  requiredGeneral: Partial<Record<GeneralAbilityKey, number>>;
+  header: string;
+  min: number;
+  max: number;
+  name: string;
+  description: string;
+  requiresPurchase: boolean;
+  activatable: boolean;
+  healthCost: number;
+  willCost: number;
+  resourceCosts: Partial<Record<ResourceKey, number>>;
+  rollable: boolean;
+  rolledPowers: PowerKey[];
+  rolledGeneral: GeneralAbilityKey[];
+  rolledAttributes: AttributeKey[];
+  rolledSkills: SkillKey[];
+  difficulty: number;
+  opposed: string;
+}
+
+// Field names match the Unity CharacterData class exactly (PascalCase) so a
+// file saved by either version opens in the other.
+export interface CharacterSpec {
+  AssociatedSkill: SkillId;
+  Name: string | null;
+  IsFree: boolean;
+}
+
+export interface CharacterMerit {
+  SelectedMerit: number;
+  MeritValue: number;
+  NoteContents: string | null;
+  IsFree: boolean;
+}
+
+export interface CharacterNote {
+  Contents: string | null;
+}
+
+export interface CharacterData {
+  CharacterType: CharacterTypeId;
+  Name: string;
+  MainClass: MainClassId | null;
+  SubClass: SubClassId | null;
+
+  MaxHealth: number;
+  SuperficialHealthDamage: number;
+  AggravatedHealthDamage: number;
+
+  MaxWill: number;
+  SuperficialWillDamage: number;
+  AggravatedWillDamage: number;
+
+  MaxExperience: number;
+
+  PowerRatings: Partial<Record<PowerKey, number>>;
+  Resources: Partial<Record<ResourceKey, number>>;
+  Souls: Partial<Record<SoulKey, number>>;
+
+  Attributes: Record<AttributeKey, number>;
+  Skills: Record<SkillKey, number>;
+  Specializations: CharacterSpec[];
+  GeneralAbilities: Partial<Record<GeneralAbilityKey, number>>;
+  SpecificAbilities: number[];
+  Merits: CharacterMerit[];
+  Notes: CharacterNote[];
+
+  Generation: number;
+}
+
+export function keysOf<T extends Record<string, number>>(obj: T): (keyof T & string)[] {
+  return Object.keys(obj) as (keyof T & string)[];
+}

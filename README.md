@@ -1,3 +1,85 @@
 # WoD Tempest
 
-A web character sheet for our World of Darkness / Chronicles of Darkness games.
+A web character sheet for the World of Darkness / Chronicles of Darkness games we run, with our own house rules. Players sign in with Google and keep their characters on the server, so a sheet opens on any device.
+
+It began as a port of an earlier Unity app. The rules data (merits, flaws and discipline powers) was converted from that project by `scripts/convert_unity_data.py`.
+
+## What it does
+
+- Character sheet: attributes, skills, specializations, health and willpower (superficial / aggravated), experience spent against experience earned
+- Vampire: clan, predator type, generation, Blood Potency, blood pool, humanity, disciplines (clan disciplines cost less) and every discipline power the character's ratings unlock, with a search filter
+- Other creature types: their core power ratings, resource pool and soul trait (abilities and merits still to be written)
+- Merits and flaws picked from the rules list, with notes and a "free" toggle
+- Dice-pool builder that produces the `/r` command for the dice bot (hunger dice, rage dice, desperation, blood surge, forms...)
+- Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
+
+## Develop
+
+Needs Node 22+.
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test           # app + server tests
+npm run build      # type-check and build into dist/
+```
+
+With no backend configured, the app runs in **local mode**: characters are kept in the browser. To use a deployed dev backend from your local dev server, put its values in `public/config.json` (git-ignored):
+
+```json
+{ "apiUrl": "https://api.dev.wodtempest.com", "authUrl": "https://wodtempest-dev.auth.us-east-1.amazoncognito.com", "clientId": "<client id>" }
+```
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `src/data/` | Rules: types, labels, XP costs, derived values, dice pools. `generated/` is converted rules data. |
+| `src/components/` | The sheet, trackers and dialogs (React) |
+| `src/auth.ts`, `src/store.ts` | Google sign-in (Cognito, code flow with PKCE) and character storage (API or local) |
+| `server/src/` | The character API (one Lambda): `characters.ts` is the logic, `handler.ts` the AWS glue |
+| `infra/` | AWS CDK: `Backend` stack (Cognito, DynamoDB, HTTP API, Lambda) and `Web` stack (S3, CloudFront, DNS) |
+
+## Architecture
+
+```
+browser ──► CloudFront ─► S3 (site + /config.json)
+   │
+   ├──► Cognito hosted sign-in ─► Google
+   │
+   └──► api.<domain> (HTTP API, JWT check) ─► Lambda ─► DynamoDB (userId + characterId)
+```
+
+Two stages: `dev` serves `dev.wodtempest.com` / `api.dev.wodtempest.com`, `prod` serves `wodtempest.com` / `api.wodtempest.com`. Everything is in us-east-1.
+
+API (all routes need a signed-in player; each player only sees their own characters):
+
+| Route | |
+| --- | --- |
+| `GET /characters` | list (summaries) |
+| `GET /characters/{id}` | one character with its sheet |
+| `PUT /characters/{id}` | `{ version, data }`: version 0 creates, otherwise the version you loaded (409 if it changed since) |
+| `DELETE /characters/{id}` | delete |
+
+## Deploy
+
+One-time setup per stage:
+
+1. **Google OAuth client.** In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* of type *Web application*:
+   - Authorized JavaScript origin: `https://wodtempest-<stage>.auth.us-east-1.amazoncognito.com`
+   - Authorized redirect URI: `https://wodtempest-<stage>.auth.us-east-1.amazoncognito.com/oauth2/idpresponse` (also printed as the `GoogleRedirectUri` output)
+   - The consent screen needs the `openid`, `email` and `profile` scopes.
+2. **Store the client secret** in AWS Secrets Manager as a plain-text secret named `wodtempest/google` (or pass `-c googleSecretName=...`).
+3. The AWS account needs to be CDK-bootstrapped in us-east-1 (`npx cdk bootstrap`).
+
+Then:
+
+```sh
+npm run build                  # the Web stack uploads dist/
+cd infra && npm install
+npx cdk deploy --all -c stage=dev -c hostedZoneId=<zone id> -c googleClientId=<client id>
+```
+
+Deploying without `googleClientId` creates everything but sign-in won't work until it is added.
+
+Settings (CDK context): `stage` (`dev` | `prod`), `hostedZoneId` (required), `zoneName` (default `wodtempest.com`), `googleClientId`, `googleSecretName` (default `wodtempest/google`), `siteDir` (default `../dist`).
