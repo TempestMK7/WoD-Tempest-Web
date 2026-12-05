@@ -522,6 +522,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                 max={maxResource(c, 'DESPERATION')}
                 value={Math.min(resourceCount(c, 'DESPERATION'), maxResource(c, 'DESPERATION'))}
                 onChange={(v) => update({ Resources: { ...c.Resources, DESPERATION: v } })}
+                hideCount
               />
             </div>
             <div className="stat-cards single">
@@ -537,7 +538,6 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               </div>
             </div>
           </div>
-          <p className="muted small">Tick Desperation in the roll window to add {resourceCount(c, 'DESPERATION')} desperation dice.</p>
         </section>
       )}
       {hasConviction(c) && <EdgesPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
