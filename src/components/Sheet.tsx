@@ -3,6 +3,7 @@ import {
   flawsOf,
   generalAbility,
   getBaseMerit,
+  hasRenown,
   highestPowerRating,
   includedAbilities,
   maxResource,
@@ -59,6 +60,7 @@ import {
   keysOf,
 } from '../data/types';
 import { AddMeritDialog } from './AddMeritDialog';
+import { GiftsPanel } from './GiftsPanel';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
 import { RollDialog } from './RollDialog';
 import type { RollRequest as DiceRollRequest } from '../../shared/dice';
@@ -449,7 +451,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
               Powers <span className="xp-tag">{xpPowers(c)} xp</span>
             </h2>
           </div>
-          <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>
+          {!hasRenown(c) && <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>}
           <div className="columns">
             <div className="column">
               {otherPowers.map((p) => (
@@ -482,6 +484,8 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
           </div>
         </section>
       )}
+
+      {hasRenown(c) && <GiftsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
 
       {powers.length === 0 && maxResource(c, 'DESPERATION') > 0 && (
         <section className="panel">

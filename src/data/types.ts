@@ -219,6 +219,12 @@ export interface CharacterMerit {
   IsFree: boolean;
 }
 
+/** A learned Gift or Rite (keys from src/data/werewolf.ts). */
+export interface CharacterLearned {
+  Key: string;
+  IsFree: boolean;
+}
+
 export interface CharacterNote {
   Contents: string | null;
 }
@@ -252,6 +258,12 @@ export interface CharacterData {
   Notes: CharacterNote[];
 
   Generation: number;
+
+  /** Werewolf tribe and auspice (keys of TRIBES / AUSPICES), for any character with Renown. */
+  Tribe: string | null;
+  Auspice: string | null;
+  Gifts: CharacterLearned[];
+  Rites: CharacterLearned[];
 }
 
 export function keysOf<T extends Record<string, number>>(obj: T): (keyof T & string)[] {
