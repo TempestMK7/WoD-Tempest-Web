@@ -16,6 +16,7 @@ import {
   type BaseMerit,
   type BaseSpecificAbility,
   type CharacterData,
+  type CharacterLearned,
   type CharacterMerit,
   type CharacterTypeId,
   CharacterType,
@@ -27,6 +28,7 @@ import {
   type SoulKey,
   keysOf,
 } from './types';
+import { AUSPICES, RENOWN, type RenownKey, TRIBES, getGift, getRite } from './werewolf';
 
 const meritById = new Map<number, BaseMerit>(MERITS.map((m) => [m.id, m]));
 const abilityById = new Map<number, BaseSpecificAbility>(SPECIFIC_ABILITIES.map((a) => [a.id, a]));
@@ -76,6 +78,10 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     Specializations: [],
     GeneralAbilities: {},
     SpecificAbilities: [],
+    Tribe: null,
+    Auspice: null,
+    Gifts: [],
+    Rites: [],
     Merits: [],
     Notes: [],
     Generation: 13,
@@ -160,8 +166,45 @@ export function xpMerits(c: CharacterData): number {
   }, 0);
 }
 
+/** Each Gift costs (how many Gifts you have with it) × 2; Gifts marked free cost nothing but still count. */
+export function xpGifts(c: CharacterData): number {
+  return c.Gifts.reduce((t, g, i) => t + (g.IsFree ? 0 : (i + 1) * 2), 0);
+}
+
+/** 5 per Rite not marked free. */
+export function xpRites(c: CharacterData): number {
+  return c.Rites.filter((r) => !r.IsFree).length * 5;
+}
+
 export function xpSpent(c: CharacterData): number {
-  return xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c);
+  return xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c);
+}
+
+/** True when the character has any Renown (and so can use Gifts and Rites). */
+export function hasRenown(c: CharacterData): boolean {
+  return RENOWN.some((r) => r in c.PowerRatings);
+}
+
+export function totalRenown(c: CharacterData): number {
+  return RENOWN.reduce((t, r) => t + powerRating(c, r), 0);
+}
+
+/** The character's highest Renown (Glory on a tie), for pools that say "Renown". */
+export function highestRenown(c: CharacterData): RenownKey {
+  return RENOWN.reduce((best, r) => (powerRating(c, r) > powerRating(c, best) ? r : best), RENOWN[0] as RenownKey);
+}
+
+function learnedList(raw: unknown, known: (key: string) => boolean): CharacterLearned[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CharacterLearned[] = [];
+  for (const x of raw) {
+    const key = typeof x?.Key === 'string' ? x.Key : null;
+    if (!key || seen.has(key) || !known(key)) continue;
+    seen.add(key);
+    out.push({ Key: key, IsFree: x.IsFree === true });
+  }
+  return out;
 }
 
 export function maxResource(c: CharacterData, r: ResourceKey): number {
@@ -248,6 +291,10 @@ export function parseCharacter(json: string): CharacterData {
     SpecificAbilities: raw.SpecificAbilities ?? [],
     Merits: (raw.Merits ?? []).filter((m) => getBaseMerit(m.SelectedMerit)),
     Notes: raw.Notes ?? [],
+    Tribe: typeof raw.Tribe === 'string' && Object.hasOwn(TRIBES, raw.Tribe) ? raw.Tribe : null,
+    Auspice: typeof raw.Auspice === 'string' && Object.hasOwn(AUSPICES, raw.Auspice) ? raw.Auspice : null,
+    Gifts: learnedList(raw.Gifts, (k) => getGift(k) !== undefined),
+    Rites: learnedList(raw.Rites, (k) => getRite(k) !== undefined),
   };
   return recalculateHealth(c);
 }
