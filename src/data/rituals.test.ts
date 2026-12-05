@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCharacter, hasRitualDisciplines, parseCharacter, serializeCharacter, xpRituals, xpSpent } from './character';
 import { parsePool, parsePools, poolAbility } from './pools';
-import { RITUALS, getRitual, ritualKind } from './rituals';
+import { RITUALS, getRitual, ritualCostText, ritualKind } from './rituals';
 import { CharacterType } from './types';
 
 describe('rituals and ceremonies data', () => {
@@ -25,6 +25,16 @@ describe('rituals and ceremonies data', () => {
     expect(parsePool('Resolve + Necromancy vs Composure + Resolve')).toMatchObject({ attributes: ['RESOLVE'], general: ['NECROMANCY'] });
     const c = createCharacter(CharacterType.VAMPIRE);
     expect(poolAbility(c, 'Summon Spirit', 'Ceremony', parsePool('Resolve + Oblivion')!).rolledGeneral).toEqual(['SHADOW']);
+  });
+
+  it('costs Blood points, never Rouse Checks, and have no requirements beyond the discipline', () => {
+    const text = JSON.stringify(RITUALS);
+    expect(text).not.toMatch(/rouse/i);
+    expect(text).not.toMatch(/Sabbat|Chicago|Milwaukee|Church of Caine|Bahari|Plague Oracles/);
+    expect(ritualCostText(getRitual('BLOOD_WALK')!)).toBe('1 Blood');
+    expect(ritualCostText(getRitual('EX_NIHILO')!)).toBe('3 Blood, 1 Willpower');
+    expect(ritualCostText(getRitual('SANGUINE_TIDINGS')!)).toBe('Free');
+    for (const r of RITUALS) if (r.discipline === 'BLOOD_SORCERY') expect(r.requires, r.key).toBe('');
   });
 
   it('contains no rulebook page furniture', () => {
