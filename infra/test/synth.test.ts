@@ -51,6 +51,30 @@ describe('infrastructure', () => {
     });
   });
 
+  it('makes a deploy role that only trusts the main branch', () => {
+    const t = synth({ stage: 'dev', githubSubjectPrefix: 'owner@1/repo@2', githubProviderArn: 'arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com' });
+    const ops = t('WodTempest-shared-Ops');
+    ops.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    ops.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'wodtempest-github-deploy',
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Condition: {
+              StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
+              StringLike: {
+                'token.actions.githubusercontent.com:sub': [
+                  'repo:TempestMK7/WoD-Tempest-Web:ref:refs/heads/main',
+                  'repo:owner@1/repo@2:ref:refs/heads/main',
+                ],
+              },
+            },
+          }),
+        ],
+      },
+    });
+  });
+
   it('refuses to build without a hosted zone', () => {
     const app = new App({ context: { stage: 'dev' } });
     expect(() => build(app)).toThrow(/hostedZoneId/);

@@ -1,0 +1,29 @@
+name: CI
+
+# Tests on every pull request (the Deploy workflow tests main itself).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Infrastructure tests
+        working-directory: infra
+        run: |
+          npm ci
+          npm test
