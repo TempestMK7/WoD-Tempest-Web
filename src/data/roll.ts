@@ -28,6 +28,8 @@ export interface RollOptions {
   glabro?: boolean;
   crinos?: boolean;
   otherModifier?: number;
+  /** A Beast picks which game's dice to roll; ignored for anyone else. */
+  beastDice?: DiceSystem;
 }
 
 /** Which optional modifier rows the roll dialog should show for this character. */
@@ -38,6 +40,7 @@ export function availableModifiers(c: CharacterData, type: RollType) {
     bloodSurge: t === CharacterType.VAMPIRE,
     powerBonus: t === CharacterType.VAMPIRE && (type === 'discipline' || type === 'ability'),
     desperation: t === CharacterType.HUNTER || t === CharacterType.HUMAN,
+    beastDice: t === CharacterType.BEAST,
     glabro: t === CharacterType.WEREWOLF,
     crinos: t === CharacterType.WEREWOLF,
   };
@@ -80,21 +83,46 @@ export function hungerOf(c: CharacterData): number {
   return Math.max(0, Math.min(5, Math.floor(missing / perDie)));
 }
 
-/** The dice for this roll, by the character's game: regular dice plus Hunger, Rage or Desperation dice. */
+/**
+ * Extra Hunger or Rage dice from missing Satiety (house rule): one per 2 points
+ * below the Satiety maximum. 0 for characters without a Lair.
+ */
+export function satietyDice(c: CharacterData): number {
+  const max = maxResource(c, 'SATIETY');
+  if (max <= 0) return 0;
+  return Math.floor(Math.max(0, max - resourceCount(c, 'SATIETY')) / 2);
+}
+
+/** Which game's dice this roll uses: the character's own, or a Beast's pick (vampire by default). */
+export function diceSystemFor(c: CharacterData, o: RollOptions): DiceSystem {
+  switch (c.CharacterType) {
+    case CharacterType.VAMPIRE: return 'v5';
+    case CharacterType.WEREWOLF: return 'w5';
+    case CharacterType.BEAST: return o.beastDice ?? 'v5';
+    default: return 'h5';
+  }
+}
+
+/**
+ * The dice for this roll, by the character's game: regular dice plus Hunger,
+ * Rage or Desperation dice. Missing Satiety turns more dice into Hunger or
+ * Rage dice; hunter dice ignore Satiety.
+ */
 export function rollTerms(c: CharacterData, o: RollOptions): { system: DiceSystem; regular: number; special: number } {
   const dice = Math.max(0, totalDice(c, o));
-  switch (c.CharacterType) {
-    case CharacterType.VAMPIRE: {
-      const hunger = Math.max(0, Math.min(hungerOf(c), dice));
-      return { system: 'v5', regular: dice - hunger, special: hunger };
+  const system = diceSystemFor(c, o);
+  switch (system) {
+    case 'v5': {
+      const hunger = Math.max(0, Math.min(MAX_SPECIAL, hungerOf(c) + satietyDice(c), dice));
+      return { system, regular: dice - hunger, special: hunger };
     }
-    case CharacterType.WEREWOLF: {
+    case 'w5': {
       // W5: Rage dice replace regular dice, one per point of current Rage.
-      const rage = Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'RAGE'), dice));
-      return { system: 'w5', regular: dice - rage, special: rage };
+      const rage = Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'RAGE') + satietyDice(c), dice));
+      return { system, regular: dice - rage, special: rage };
     }
     default:
-      return { system: 'h5', regular: dice, special: o.desperation ? Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'DESPERATION'))) : 0 };
+      return { system, regular: dice, special: o.desperation ? Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'DESPERATION'))) : 0 };
   }
 }
 
