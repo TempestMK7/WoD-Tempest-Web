@@ -7,6 +7,7 @@ import { RITUALS, RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, type Ritual, type Rit
 import { GENERAL_ABILITY_LABELS } from '../data/rules';
 import type { BaseSpecificAbility, CharacterData, CharacterLearned } from '../data/types';
 import { Dialog } from './Dialog';
+import { Fold } from './Fold';
 import { RollButtons, matches } from './PoolRoll';
 
 interface Props {
@@ -55,14 +56,19 @@ export function RitualsPanel({ character: c, update, onRoll }: Props) {
 
   return (
     <section className="panel rituals">
-      <div className="panel-head">
-        <h2>
-          Purchasable Abilities <span className="xp-tag">({xpRituals(c)} xp)</span>
-        </h2>
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
-          + Ability
-        </button>
-      </div>
+      <Fold
+        id="purchasable-abilities"
+        title={
+          <>
+            Purchasable Abilities <span className="xp-tag">({xpRituals(c)} xp)</span>
+          </>
+        }
+        actions={
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
+            + Ability
+          </button>
+        }
+      >
       {owned.length === 0 && (
         <p className="muted small">
           No Rituals or Ceremonies yet. Each costs its level × {RITUAL_XP_PER_LEVEL} xp.
@@ -99,6 +105,7 @@ export function RitualsPanel({ character: c, update, onRoll }: Props) {
           </article>
         );
       })}
+      </Fold>
       {adding && (
         <AddRitualDialog character={c} onAdd={(key) => update({ Rituals: [...c.Rituals, { Key: key, IsFree: false }] })} onClose={() => setAdding(false)} />
       )}
