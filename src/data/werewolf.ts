@@ -54,8 +54,11 @@ export interface Gift {
   pool: string;
   duration: string;
   description: string;
-  /** Only one Song per pack per scene; only one claw Gift active at a time. */
-  tag?: 'song' | 'claw';
+  /**
+   * song: only one Song per pack per scene. claw: only one claw Gift active at a time.
+   * wyrm: a Gift of the Wyrm (from Wyrmtide), for corrupted Garou.
+   */
+  tag?: 'song' | 'claw' | 'wyrm';
 }
 
 export interface Rite {
@@ -105,6 +108,23 @@ export const GIFTS: Gift[] = [
     'Devices within 20 meters stop working if their Difficulty is at or below your successes: computers 2, electronics 3, engines 4, firearms and explosives 5, purely mechanical 6+. It can hit more than intended.'),
   g('TONGUE_OF_THE_BEASTS', 'Tongue of the Beasts', 'WISDOM', '1 Willpower', 'Full', 'Manipulation + Wisdom | Charisma + Wisdom', 'One scene',
     'Talk with animals. Manipulation + Wisdom coaxes out information, Charisma + Wisdom asks a favor; Difficulty 2-5 by how strange the animal and how big the ask.'),
+  // Native Gifts from the supplements (The Moonlit Path, Shattered Nation, Wyrmtide).
+  g('AN_EXCHANGE_WITH_LUNA', 'An Exchange with Luna', 'HONOR', 'Free', 'Free', '', '--',
+    'Give your Rage up to the moon to hold for you. Later, under a visible moon, roll Resolve + Honor (Difficulty 3) to take all of it back. Any form.'),
+  g('THE_HOWL_CARRIES', 'The Howl Carries', 'WISDOM', '1 Willpower (+1 Rage Check to keep it in the bawn)', 'Free', '', 'Until dusk or dawn',
+    "Ordinary wolves pick up your howled message and pass it on far beyond normal range. Garou and some spirits can tell the howl is unnatural; humans can't. A Rage Check keeps it inside your caern's bawn."),
+  g('RESIST_TOXIN', 'Resist Toxin', 'HONOR', 'Free / 1 Rage Check', 'Free', 'Stamina + Honor', '--',
+    'Shrug off poisons, diseases, drugs and similar. Roll Stamina + Honor to resist even when no test would normally be allowed. To shake off recreational drugs, make a Rage Check and roll at Difficulty 2. Any form.'),
+  g('SHREDDING_SKIN', 'Shredding Skin', 'HONOR', 'Free', 'Free', '', '--',
+    "Pay for a change of form with your own Health instead of Rage. The pain doesn't give you Rage.", 'wyrm'),
+  g('BESTIAL_REGRESSION', 'Bestial Regression', 'WISDOM', '1 Rage Check', 'Full', 'Resolve + Wisdom vs Composure + Resolve', 'One scene',
+    'Someone you touch can only grunt and growl, unable to speak, write or sign. Humans explain it away through the Delirium; supernatural beings can spend Willpower to break free but take a penalty to Social rolls for the rest of the scene. Any form.'),
+  g('BITE_OF_THE_LYCAN', 'Bite of the Lycan', 'GLORY', '1 Rage Check', 'Free', 'Manipulation + Glory vs Composure + Resolve', 'One night per point of margin',
+    'A human you bite grows more violent each night, giving in completely from the third night on.', 'wyrm'),
+  g('GNAW', 'Gnaw', 'GLORY', '1 Rage Check', 'Full', '', 'One scene',
+    'Bonus dice to chew through any physical barrier or restraint. Crinos, hispo or lupus.'),
+  g('URBAN_HUNTER', 'Urban Hunter', 'WISDOM', '1 Willpower', 'Minor', '', 'One scene',
+    'Bonus dice to hunt a chosen quarry through a city.', 'wyrm'),
 
   // ---- Ragabash ----
   g('BLISSFUL_IGNORANCE', 'Blissful Ignorance', 'WISDOM', '1 Willpower', 'Minor', '', 'One scene',
@@ -371,8 +391,8 @@ export const GIFTS: Gift[] = [
 
 /** Which Gifts each auspice and tribe offers, by the Total Renown needed. */
 export const GIFT_LISTS: { group: GiftGroup; totalRenown: number; gifts: string[] }[] = [
-  { group: 'NATIVE', totalRenown: 1, gifts: ['CATFEET', 'EYES_OF_THE_OWL', 'HARES_LEAP', 'PENUMBRAL_SENSES', 'RAGING_STRIKE', 'STAREDOWN'] },
-  { group: 'NATIVE', totalRenown: 4, gifts: ['SHARPENED_SENSES', 'SPIRIT_OF_THE_FRAY', 'THWARTING_THE_ARROW'] },
+  { group: 'NATIVE', totalRenown: 1, gifts: ['CATFEET', 'EYES_OF_THE_OWL', 'HARES_LEAP', 'PENUMBRAL_SENSES', 'RAGING_STRIKE', 'STAREDOWN', 'AN_EXCHANGE_WITH_LUNA', 'THE_HOWL_CARRIES', 'RESIST_TOXIN', 'SHREDDING_SKIN'] },
+  { group: 'NATIVE', totalRenown: 4, gifts: ['SHARPENED_SENSES', 'SPIRIT_OF_THE_FRAY', 'THWARTING_THE_ARROW', 'BESTIAL_REGRESSION', 'BITE_OF_THE_LYCAN', 'GNAW', 'URBAN_HUNTER'] },
   { group: 'NATIVE', totalRenown: 7, gifts: ['BODY_SHIFT', 'JAM_TECHNOLOGY', 'TONGUE_OF_THE_BEASTS'] },
 
   { group: 'RAGABASH', totalRenown: 2, gifts: ['BLISSFUL_IGNORANCE', 'CROWS_LAUGHTER', 'GREMLINS', 'SPIDERS_SONG'] },

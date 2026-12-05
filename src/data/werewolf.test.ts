@@ -29,12 +29,12 @@ describe('werewolf gifts data', () => {
     for (const gift of GIFTS) expect(listed.has(gift.key), gift.key).toBe(true);
   });
 
-  it('gives 12 Native Gifts, 12 per auspice and 5 of their own per tribe', () => {
+  it('gives 20 Native Gifts (core and supplements), 12 per auspice and 5 of their own per tribe', () => {
     const count = (group: string) => GIFT_LISTS.filter((l) => l.group === group).reduce((t, l) => t + l.gifts.length, 0);
-    expect(count('NATIVE')).toBe(12);
+    expect(count('NATIVE')).toBe(20);
     for (const a of Object.keys(AUSPICES)) expect(count(a), a).toBe(12);
     for (const t of Object.keys(TRIBES)) expect(count(t), t).toBeGreaterThanOrEqual(10);
-    expect(GIFTS).toHaveLength(127);
+    expect(GIFTS).toHaveLength(135);
   });
 
   it('can roll every pool it lists', () => {
@@ -48,7 +48,8 @@ describe('werewolf gifts data', () => {
     const halt = giftOptions('BLACK_FURIES', 'AHROUN').find((o) => o.gift.key === 'HALT_THE_COWARDS_FLIGHT');
     expect(halt).toMatchObject({ totalRenown: 2, groups: ['AHROUN', 'BLACK_FURIES'] });
     const natives = giftOptions(null, null);
-    expect(natives).toHaveLength(12);
+    expect(natives).toHaveLength(20);
+    expect(natives.filter((o) => o.gift.tag === 'wyrm').map((o) => o.gift.key)).toEqual(['SHREDDING_SKIN', 'BITE_OF_THE_LYCAN', 'URBAN_HUNTER']);
     expect(giftOptions('GLASS_WALKERS', 'THEURGE').some((o) => o.gift.key === 'CONTROL_MACHINE')).toBe(true);
   });
 
