@@ -1,0 +1,27 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Git workflow
+
+- Never commit directly to `main`. Every change goes on a new branch named `claude-<topic>`, is pushed, and gets a pull request into `main` (`gh pr create --base main`). Do not merge pull requests; the owner does.
+- Start each branch from an up-to-date `main`.
+- This repository is **public**: never commit account ids, hosted zone ids, client secrets, tokens, e-mail addresses or personal paths. Deploy settings go on the command line or in `infra/cdk.context.json` (git-ignored).
+
+## Commands
+
+- `npm test`: app and server tests (vitest). `npm run build`: type-check and build.
+- `cd infra && npm test`: synthesizes both stages and checks the templates (bundles the Lambda too).
+- `npm run convert-data`: regenerate `src/data/generated/` from the Unity project (sibling folder `../WoD-Tempest`, or pass a path).
+
+## AWS
+
+- Use the `puzzlevidio` AWS CLI profile (region us-east-1). Never the default profile.
+- Deploy only with the owner's go-ahead. Stacks: `WodTempest-<stage>-Backend` and `WodTempest-<stage>-Web`.
+
+## Design direction (from the owner)
+
+- This is a web-only project (no mobile apps): a custom character sheet for the owner's World of Darkness games.
+- Characters will combine **World of Darkness and Chronicles of Darkness** rules. Each character has a base creature type (`CharacterType`), but the goal is **multi-classing**: a creature may hold powers from several systems. So the sheet shows panels from the powers a character *has* (`PowerRatings` keys), never from its creature type alone. Keep new rules keyed by power, not by creature type.
+- The owner is **expanding on the official rules** (power scaling in particular). Treat the rules in `src/data/` as house rules, not as the published books.
+- Characters are stored on the backend (Google sign-in). Compatibility with the Unity app's save files is not required.
