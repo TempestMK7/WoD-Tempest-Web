@@ -7,7 +7,8 @@
 //   POST   /rooms                         { name, displayName } -> create (I am host)
 //   GET    /rooms/{id}                    room, members, recent messages (or just name/host if not a member)
 //   DELETE /rooms/{id}                    host: close the room
-//   POST   /rooms/{id}/join               { displayName, characterId|null }
+//   POST   /rooms/{id}/join               { displayName, characterId|null, sheet? } (guests send their sheet)
+//   POST   /rooms/{id}/sheet              guests: { sheet } keeps the room's copy of their sheet current
 //   POST   /rooms/{id}/leave              a player leaves
 //   POST   /rooms/{id}/remove             host: { userId }
 //   POST   /rooms/{id}/messages           { text } | { roll } | { rouse: true } | { willpower: messageId }
@@ -21,6 +22,7 @@ export const ROOM_LIMITS = {
   roomsHosted: 20,
   membersPerRoom: 30,
   messageChars: 2000,
+  sheetBytes: 100_000,
   roomNameChars: 80,
   displayNameChars: 60,
   messagesPerPage: 100,
@@ -42,6 +44,17 @@ export interface Member {
   characterId: string | null;
   characterName: string | null;
   joinedAt: number;
+  /** Guests keep their sheet on their own device; the room holds a copy (JSON) so the host can see it. Never sent to other players. */
+  guestSheet?: string;
+}
+
+/** Guests' ids start with this (see guest.ts; repeated here so this file runs in the browser too). */
+export const isGuest = (userId: string) => userId.startsWith('guest_');
+
+/** A member as other players see it (without a guest's sheet copy). */
+export function publicMember(m: Member): Member {
+  const { guestSheet: _g, ...rest } = m;
+  return rest;
 }
 
 export interface MyRoom {
@@ -168,6 +181,7 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     if (req.method !== 'POST') return err(405, 'Method not allowed.');
     const name = str(body.name, ROOM_LIMITS.roomNameChars);
     const displayName = str(body.displayName, ROOM_LIMITS.displayNameChars) || 'Storyteller';
+    if (isGuest(userId)) return err(403, 'Sign in with Google to host a game. Guests can join games from an invite link.');
     if (!name) return err(400, 'Give the room a name.');
     if ((await repo.countHosted(userId)) >= ROOM_LIMITS.roomsHosted) {
       return err(409, `You can host at most ${ROOM_LIMITS.roomsHosted} rooms. Close one first.`);
@@ -197,14 +211,25 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     await repo.putMessage(message);
     await deps.broadcast.send(roomId, { type: 'message', message });
   };
-  const membersChanged = async () => deps.broadcast.send(roomId, { type: 'members', members: await repo.listMembers(roomId) });
+  const membersChanged = async () => deps.broadcast.send(roomId, { type: 'members', members: (await repo.listMembers(roomId)).map(publicMember) });
+
+  /** A guest's sheet from a request body, as stored JSON, or an error. */
+  const guestSheetFrom = (raw: unknown): { json: string; name: string } | Response => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof (raw as { CharacterType?: unknown }).CharacterType !== 'number') {
+      return err(400, 'Send the character sheet to join with it.');
+    }
+    const json = JSON.stringify(raw);
+    if (json.length > ROOM_LIMITS.sheetBytes) return err(413, 'This sheet is too large.');
+    const n = (raw as { Name?: unknown }).Name;
+    return { json, name: (typeof n === 'string' && n.trim() ? n.trim() : 'Unnamed').slice(0, ROOM_LIMITS.displayNameChars) };
+  };
 
   // /rooms/{id}
   if (!action) {
     if (req.method === 'GET') {
       if (!me) return { status: 200, body: { room: { roomId, name: room.name, hostName: room.hostName }, member: false } };
       const [members, messages] = await Promise.all([repo.listMembers(roomId), repo.listMessages(roomId, ROOM_LIMITS.messagesPerPage)]);
-      return { status: 200, body: { room, member: true, me, members, messages: messages.reverse() } };
+      return { status: 200, body: { room, member: true, me: publicMember(me), members: members.map(publicMember), messages: messages.reverse() } };
     }
     if (req.method === 'DELETE') {
       if (!isHost) return err(403, 'Only the host can close the room.');
@@ -220,7 +245,13 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     const displayName = str(body.displayName, ROOM_LIMITS.displayNameChars) || 'Player';
     const characterId = body.characterId == null ? null : str(body.characterId, 64);
     let characterName: string | null = null;
-    if (characterId) {
+    let guestSheet: string | undefined;
+    if (characterId && isGuest(userId)) {
+      const sheet = guestSheetFrom(body.sheet);
+      if ('status' in sheet) return sheet;
+      guestSheet = sheet.json;
+      characterName = sheet.name;
+    } else if (characterId) {
       const sheet = await deps.sheets.get(userId, characterId);
       if (!sheet) return err(404, 'That character was not found.');
       characterName = sheet.name || 'Unnamed';
@@ -237,12 +268,13 @@ export async function handleRooms(req: Request & { query?: Record<string, string
       characterId,
       characterName,
       joinedAt: me?.joinedAt ?? now,
+      ...(guestSheet ? { guestSheet } : {}),
     };
     await repo.putMember(member, room.name, room.hostName);
     if (!me) await system(`${member.displayName} joined${characterName ? ` as ${characterName}` : ''}.`);
     else if (me.characterId !== characterId) await system(`${member.displayName} is now playing ${characterName ?? 'no character'}.`);
     await membersChanged();
-    return { status: 200, body: { me: member } };
+    return { status: 200, body: { me: publicMember(member) } };
   }
 
   if (!me) return err(403, 'Join this room first.');
@@ -269,6 +301,18 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     return { status: 204 };
   }
 
+  if (action === 'sheet') {
+    if (req.method !== 'POST') return err(405, 'Method not allowed.');
+    if (!isGuest(userId)) return err(400, 'Signed-in players’ sheets are saved with their account.');
+    if (!me.characterId) return err(400, 'Pick a character first.');
+    const sheet = guestSheetFrom(body.sheet);
+    if ('status' in sheet) return sheet;
+    const renamed = sheet.name !== me.characterName;
+    await repo.putMember({ ...me, guestSheet: sheet.json, characterName: sheet.name }, room.name, room.hostName);
+    if (renamed) await membersChanged();
+    return { status: 204 };
+  }
+
   if (action === 'sheets') {
     if (req.method !== 'GET') return err(405, 'Method not allowed.');
     const target = parts[3];
@@ -276,6 +320,7 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     if (target !== userId && !isHost) return err(403, 'Only the host can view other players’ sheets.');
     const member = await repo.getMember(roomId, target);
     if (!member?.characterId) return err(404, 'That player has no character in this room.');
+    if (member.guestSheet) return { status: 200, body: { userId: target, characterId: member.characterId, data: JSON.parse(member.guestSheet) } };
     const sheet = await deps.sheets.get(target, member.characterId);
     if (!sheet) return err(404, 'That character no longer exists.');
     return { status: 200, body: { userId: target, characterId: member.characterId, data: sheet.data } };

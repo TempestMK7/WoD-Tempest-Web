@@ -1266,3 +1266,39 @@ fieldset.sheet:disabled .box {
     height: calc(100dvh - 11rem);
   }
 }
+
+/* ---------- guests and files ---------- */
+
+.or {
+  color: var(--ink-dim);
+  margin: 0.9rem 0 0.6rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+.guest-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.guest-form .field {
+  width: min(20rem, 100%);
+  text-align: left;
+}
+
+.signin .muted.small {
+  margin-top: 1rem;
+}
+
+.file-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -0.5rem;
+}
+
+.account {
+  flex-wrap: wrap;
+}

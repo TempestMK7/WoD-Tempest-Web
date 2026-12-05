@@ -4,6 +4,8 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCom
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { type CharacterRepo, type CharacterSummary, type StoredCharacter, handle } from './characters';
 import { dynamoGamesRepo, websocketBroadcaster } from './games-dynamo';
+import { issueGuest } from './guest';
+import { guestSecret } from './identity';
 import { type SheetSource, handleRooms } from './rooms';
 
 const TABLE = process.env.TABLE_NAME ?? '';
@@ -83,12 +85,26 @@ const sheets: SheetSource = {
   },
 };
 
+const json = (statusCode: number, body: unknown): APIGatewayProxyStructuredResultV2 => ({
+  statusCode,
+  headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  body: JSON.stringify(body),
+});
+
+/** Character routes use the JWT authorizer; room routes the Lambda authorizer (signed in or guest). */
+type Authorizer = { jwt?: { claims?: Record<string, unknown> }; lambda?: { sub?: string } };
+
 export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyStructuredResultV2> {
   try {
+    // A guest pass for players who don't sign in (no authorizer on this route).
+    if (event.rawPath === '/guest' && event.requestContext.http.method === 'POST') {
+      return json(200, issueGuest(await guestSecret()));
+    }
+    const auth = event.requestContext.authorizer as unknown as Authorizer | undefined;
     const req = {
       method: event.requestContext.http.method,
       path: event.rawPath,
-      userId: event.requestContext.authorizer?.jwt?.claims?.sub as string | undefined,
+      userId: (auth?.jwt?.claims?.sub as string | undefined) ?? auth?.lambda?.sub ?? undefined,
       body: event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body,
       query: event.queryStringParameters,
     };

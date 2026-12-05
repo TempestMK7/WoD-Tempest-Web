@@ -33,8 +33,13 @@ describe('infrastructure', () => {
       GlobalSecondaryIndexes: [Match.objectLike({ IndexName: 'byUser' })],
     });
     backend.hasResourceProperties('AWS::ApiGatewayV2::Api', { ProtocolType: 'WEBSOCKET' });
-    // 4 character routes + 5 room routes on HTTP, 3 on the WebSocket API
-    backend.resourceCountIs('AWS::ApiGatewayV2::Route', 12);
+    // 4 character routes + 5 room routes + POST /guest on HTTP, 3 on the WebSocket API
+    backend.resourceCountIs('AWS::ApiGatewayV2::Route', 13);
+    backend.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', { AuthorizerType: 'REQUEST', EnableSimpleResponses: true });
+    backend.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /guest', AuthorizationType: 'NONE' });
+    backend.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'GET /characters', AuthorizationType: 'JWT' });
+    backend.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /rooms', AuthorizationType: 'CUSTOM' });
+    backend.resourceCountIs('AWS::SecretsManager::Secret', 1);
     backend.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', { AuthorizerType: 'JWT' });
 
     const web = t('WodTempest-dev-Web');

@@ -1,5 +1,8 @@
 // Calls to the WoD Tempest API with the player's access token.
-import type { Auth } from './auth';
+/** Anything that can give a bearer token: a Google sign-in or a guest pass. */
+export interface TokenSource {
+  accessToken(): Promise<string | null>;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -16,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiCall<T>(apiUrl: string, auth: Auth, method: string, path: string, body?: unknown): Promise<T> {
+export async function apiCall<T>(apiUrl: string, auth: TokenSource, method: string, path: string, body?: unknown): Promise<T> {
   const token = await auth.accessToken();
   if (!token) throw new ApiError('Your sign-in has expired. Please sign in again.', 401);
   let r: Response;

@@ -1,8 +1,9 @@
 // Game rooms from the browser: the real service (API + WebSocket) and a local
 // one (same room logic, in this browser only) for local mode and development.
-import { MemoryGamesRepo, type Member, type Message, type MyRoom, type Room, type RoomEvent, handleRooms } from '../server/src/rooms';
-import { ApiError, apiCall } from './api';
-import type { Auth } from './auth';
+import { MemoryGamesRepo, type Member, type Message, type MyRoom, type Room, type RoomEvent, handleRooms, isGuest } from '../server/src/rooms';
+
+export { isGuest };
+import { ApiError, type TokenSource, apiCall } from './api';
 import type { CharacterData } from './data/types';
 import type { CharacterStore } from './store';
 import type { RollRequest } from '../shared/dice';
@@ -26,7 +27,10 @@ export interface RoomService {
   list(): Promise<MyRoom[]>;
   create(name: string, displayName: string): Promise<Room>;
   get(roomId: string): Promise<RoomLookup>;
-  join(roomId: string, displayName: string, characterId: string | null): Promise<Member>;
+  /** Guests also send the sheet (it lives on their device; the room keeps a copy for the host). */
+  join(roomId: string, displayName: string, characterId: string | null, sheet?: CharacterData): Promise<Member>;
+  /** Guests: refresh the room's copy of their sheet. */
+  updateSheet(roomId: string, sheet: CharacterData): Promise<void>;
   leave(roomId: string): Promise<void>;
   remove(roomId: string, userId: string): Promise<void>;
   close(roomId: string): Promise<void>;
@@ -41,7 +45,7 @@ export class ApiRoomService implements RoomService {
   constructor(
     private apiUrl: string,
     private liveUrl: string | null,
-    private auth: Auth,
+    private auth: TokenSource,
     readonly userId: string,
   ) {}
 
@@ -58,8 +62,11 @@ export class ApiRoomService implements RoomService {
   get(roomId: string) {
     return this.call<RoomLookup>('GET', `/rooms/${encodeURIComponent(roomId)}`);
   }
-  async join(roomId: string, displayName: string, characterId: string | null) {
-    return (await this.call<{ me: Member }>('POST', `/rooms/${encodeURIComponent(roomId)}/join`, { displayName, characterId })).me;
+  async join(roomId: string, displayName: string, characterId: string | null, sheet?: CharacterData) {
+    return (await this.call<{ me: Member }>('POST', `/rooms/${encodeURIComponent(roomId)}/join`, { displayName, characterId, sheet })).me;
+  }
+  async updateSheet(roomId: string, sheet: CharacterData) {
+    await this.call('POST', `/rooms/${encodeURIComponent(roomId)}/sheet`, { sheet });
   }
   async leave(roomId: string) {
     await this.call('POST', `/rooms/${encodeURIComponent(roomId)}/leave`);
@@ -203,6 +210,9 @@ export class LocalRoomService implements RoomService {
   }
   async join(roomId: string, displayName: string, characterId: string | null) {
     return (await this.call<{ me: Member }>('POST', `/rooms/${roomId}/join`, { displayName, characterId })).me;
+  }
+  async updateSheet() {
+    // Local mode has no guests.
   }
   async leave(roomId: string) {
     await this.call('POST', `/rooms/${roomId}/leave`);
