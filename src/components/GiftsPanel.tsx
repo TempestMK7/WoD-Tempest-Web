@@ -77,6 +77,7 @@ export function GiftsPanel({ character: c, update, onRoll }: Props) {
             {item.name}
             {gift?.tag === 'song' && <span className="tag">Song</span>}
             {gift?.tag === 'claw' && <span className="tag">Claw</span>}
+            {gift?.tag === 'wyrm' && <span className="tag">Wyrm</span>}
           </strong>
           <span className="line-actions">
             {item.pool && <RollButtons c={c} name={item.name} header={gift ? 'Gift' : 'Rite'} pool={item.pool} onRoll={onRoll} />}
@@ -177,7 +178,7 @@ function AddGiftDialog({ character: c, onAdd, onClose }: { character: CharacterD
               <div className={`addable${locked ? ' locked' : ''}`}>
                 <div className="addable-text">
                   <div className="addable-title">
-                    {o.gift.name} <span className="muted">({o.groups.map(giftGroupLabel).join(', ')} · {POWER_LABELS[o.gift.renown]})</span>
+                    {o.gift.name} {o.gift.tag === 'wyrm' && <span className="tag">Wyrm</span>} <span className="muted">({o.groups.map(giftGroupLabel).join(', ')} · {POWER_LABELS[o.gift.renown]})</span>
                   </div>
                   <p>{o.gift.description}</p>
                   <p className="muted small">
