@@ -83,8 +83,8 @@ describe('Beast characters', () => {
       { Key: 'UNBREAKABLE', IsFree: false }, // Namtaru
       { Key: 'LIMB_FROM_LIMB', IsFree: true },
     ];
-    expect(xpAtavisms(c)).toBe(6 + 8);
-    expect(xpSpent(c)).toBe(before + 14);
+    expect(xpAtavisms(c)).toBe(10 + 15);
+    expect(xpSpent(c)).toBe(before + 25);
   });
 
   it('saves and loads Chambers and Atavisms, dropping unknown ones', () => {
