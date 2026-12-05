@@ -1,0 +1,23 @@
+{
+  "name": "wod-tempest-infra",
+  "private": true,
+  "type": "module",
+  "description": "AWS infrastructure (CDK) for WoD Tempest: sign-in, character API and the website.",
+  "scripts": {
+    "test": "vitest run",
+    "check": "tsc --noEmit",
+    "synth": "cdk synth",
+    "cdk": "cdk"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "aws-cdk": "^2.1149.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
