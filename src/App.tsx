@@ -294,12 +294,19 @@ function CharacterPage({ id, store, go, describeError }: { id: string; store: Ch
   return (
     <>
       {save.kind === 'error' && <p className="banner error">{save.message}</p>}
-      <div className="file-bar">
-        <button type="button" className="btn small ghost" onClick={() => downloadCharacter(data)} title="Save this character to a file on your computer">
-          Download
-        </button>
-      </div>
-      <Sheet character={editor.open.data} onChange={editor.change} onBack={back} status={status} />
+      <Sheet
+        character={data}
+        onChange={editor.change}
+        onBack={back}
+        status={
+          <>
+            <button type="button" className="btn small ghost" onClick={() => downloadCharacter(data)} title="Save this character to a file on your computer">
+              Download
+            </button>
+            {status}
+          </>
+        }
+      />
     </>
   );
 }

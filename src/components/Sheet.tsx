@@ -269,7 +269,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                   max={maxAttribute}
                   min={1}
                   onChange={(v) => update({ Attributes: { ...c.Attributes, [k]: v } })}
-                  onLabelClick={() => setRoll({ type: 'skill', attribute: k })}
+                  onLabelClick={() => setRoll({ type: 'attribute', attribute: k })}
                 />
               ))}
             </div>
@@ -433,6 +433,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                 value={generalAbility(c, k)}
                 max={Math.max(bp, 5)}
                 onChange={(v) => update({ GeneralAbilities: { ...c.GeneralAbilities, [k]: v } })}
+                onLabelClick={() => setRoll({ type: 'discipline', second: k })}
                 title={isClanDiscipline(k, c.MainClass) ? 'Clan discipline (cheaper)' : undefined}
               />
             ))}

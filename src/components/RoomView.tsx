@@ -341,7 +341,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
               value={text}
               rows={1}
               maxLength={2000}
-              placeholder="Message, or /r 6 h2 d3 to roll"
+              placeholder="Message, or /r 5dv + 2dg to roll"
               aria-label="Message"
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {

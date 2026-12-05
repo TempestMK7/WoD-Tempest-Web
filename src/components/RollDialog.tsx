@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { generalAbility, powerRating, resourceCount } from '../data/character';
 import { ATTRIBUTE_LABELS, GENERAL_ABILITY_LABELS, SKILL_LABELS, powerBonus, surgeBonus } from '../data/rules';
-import { type RollOptions, type RollType, availableModifiers, rollCommand, rollSplit, totalDice } from '../data/roll';
-import type { RollRequest } from '../../shared/dice';
+import { type RollOptions, type RollType, availableModifiers, rollCommand, rollTerms, totalDice } from '../data/roll';
+import { DICE_SYSTEMS, type RollRequest } from '../../shared/dice';
 import {
   Attribute,
   type AttributeKey,
@@ -35,10 +35,10 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
     if (type === 'skill') return keysOf(Skill).map((k) => ({ key: k, label: `${SKILL_LABELS[k]} (${c.Skills[k]})` }));
     if (type === 'discipline')
       return keysOf(GeneralAbility)
-        .filter((k) => generalAbility(c, k) > 0)
+        .filter((k) => generalAbility(c, k) > 0 || k === initialSecond)
         .map((k) => ({ key: k, label: `${GENERAL_ABILITY_LABELS[k]} (${generalAbility(c, k)})` }));
     return [];
-  }, [type, c, attributes]);
+  }, [type, c, attributes, initialSecond]);
 
   const mods = availableModifiers(c, type);
   const [attribute, setAttribute] = useState<AttributeKey>(initialAttribute ?? 'STRENGTH');
@@ -68,7 +68,7 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
   const dice = totalDice(c, options);
   const command = rollCommand(c, options);
   const bp = powerRating(c, 'BLOOD_POTENCY');
-  const split = rollSplit(c, options);
+  const terms = rollTerms(c, options);
   const label =
     type === 'ability' && ability
       ? ability.name
@@ -83,7 +83,7 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
           .filter(Boolean)
           .join(' + ');
   const toChat = () => {
-    onRollToChat?.({ ...split, difficulty: Number.parseInt(difficulty, 10) || 0, label });
+    onRollToChat?.({ ...terms, difficulty: Number.parseInt(difficulty, 10) || 0, label });
     onClose();
   };
 
@@ -176,7 +176,9 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
             <input type="number" inputMode="numeric" min={0} value={difficulty} placeholder="—" onChange={(e) => setDifficulty(e.target.value)} />
           </label>
           <div className="roll-total">
-            {split.pool} dice{split.hunger > 0 ? `, ${split.hunger} of them Hunger` : ''}
+            {terms.regular} {DICE_SYSTEMS[terms.system].regular} {terms.regular === 1 ? 'die' : 'dice'}
+            {terms.special > 0 && ` + ${terms.special} ${DICE_SYSTEMS[terms.system].special}`}
+            <code className="roll-command">{command}</code>
           </div>
           <button type="button" className="btn primary" onClick={toChat}>
             Roll in chat

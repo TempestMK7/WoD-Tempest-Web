@@ -15,7 +15,21 @@
 //   GET    /rooms/{id}/messages?before=   older messages
 //   GET    /rooms/{id}/sheets/{userId}    a member's character sheet (host, or the player themself)
 
-import { type DiceResult, type RollResult, normalizeRequest, parseRollCommand, roll, rouse, secureD10, type Rng, willpowerReroll } from '../../shared/dice';
+import {
+  type DiceResult,
+  type DieRng,
+  type RollResult,
+  normalizeRequest,
+  parseRollCommand,
+  roll,
+  rollFormula,
+  rollPlain,
+  rouse,
+  secureD10,
+  secureDie,
+  type Rng,
+  willpowerReroll,
+} from '../../shared/dice';
 import type { Request, Response } from './characters';
 
 export const ROOM_LIMITS = {
@@ -125,6 +139,8 @@ export interface RoomDeps {
   sheets: SheetSource;
   broadcast: Broadcaster;
   rng?: Rng;
+  /** Any-sided die, for plain rolls like 3d6. */
+  die?: DieRng;
   now?: number;
   newId?: () => string;
 }
@@ -365,7 +381,7 @@ async function postMessage(body: Record<string, unknown>, room: Room, me: Member
     message = { ...base, kind: 'roll', text: 'Rouse check', dice: rouse(rng) };
   } else if (body.roll && typeof body.roll === 'object') {
     const request = normalizeRequest(body.roll as Record<string, number>);
-    message = { ...base, kind: 'roll', text: request.label, dice: roll(request, rng) };
+    message = { ...base, kind: 'roll', text: request.label || rollFormula(request), dice: roll(request, rng) };
   } else {
     const text = str(body.text, ROOM_LIMITS.messageChars);
     if (!text) return err(400, 'Write something first.');
@@ -373,6 +389,7 @@ async function postMessage(body: Record<string, unknown>, room: Room, me: Member
     if (command && 'error' in command) return err(400, command.error);
     if (command && 'rouse' in command) message = { ...base, kind: 'roll', text: 'Rouse check', dice: rouse(rng) };
     else if (command && 'roll' in command) message = { ...base, kind: 'roll', text: command.roll.label, dice: roll(command.roll, rng) };
+    else if (command && 'plain' in command) message = { ...base, kind: 'roll', text: command.plain.label, dice: rollPlain(command.plain, deps.die ?? secureDie) };
     else message = { ...base, kind: 'chat', text, dice: null };
   }
 

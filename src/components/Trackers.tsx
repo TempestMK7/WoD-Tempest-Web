@@ -96,14 +96,10 @@ export function DamageTrack({ label, max, superficial, aggravated, onChange }: D
       </button>,
     );
   }
-  const unhurt = Math.max(0, max - superficial - aggravated);
   return (
     <div className="track">
       <div className="track-head">
         <span className="track-label">{label}</span>
-        <span className="track-sub">
-          {unhurt}/{max}
-        </span>
       </div>
       <div className="boxes">{boxes}</div>
     </div>
