@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { availableMerits } from '../data/character';
-import type { BaseMerit, CharacterTypeId } from '../data/types';
+import type { BaseMerit, CharacterData } from '../data/types';
 import { Dialog } from './Dialog';
 
 interface Props {
-  characterType: CharacterTypeId;
+  character: CharacterData;
   isFlaw: boolean;
   onAdd: (merit: BaseMerit) => void;
   onClose: () => void;
@@ -14,10 +14,12 @@ function cost(m: BaseMerit): string {
   return m.min === m.max ? `${m.min}` : `${m.min}–${m.max}`;
 }
 
-export function AddMeritDialog({ characterType, isFlaw, onAdd, onClose }: Props) {
+export function AddMeritDialog({ character, isFlaw, onAdd, onClose }: Props) {
   const [filter, setFilter] = useState('');
   const [added, setAdded] = useState<string | null>(null);
-  const all = useMemo(() => availableMerits(characterType, isFlaw), [characterType, isFlaw]);
+  // Recomputed only when the power ratings change, not on every edit.
+  const powers = Object.keys(character.PowerRatings).sort().join();
+  const all = useMemo(() => availableMerits(character, isFlaw), [powers, isFlaw]);
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
     if (!f) return all;
@@ -36,7 +38,7 @@ export function AddMeritDialog({ characterType, isFlaw, onAdd, onClose }: Props)
         data-autofocus
       />
       {added && <p className="toast">Added {added}.</p>}
-      {all.length === 0 && <p className="muted">No {noun.toLowerCase()}s are written for this character type yet.</p>}
+      {all.length === 0 && <p className="muted">No {noun.toLowerCase()}s are written for these powers yet.</p>}
       <div className="merit-list">
         {shown.map((m, i) => (
           <div key={m.id}>

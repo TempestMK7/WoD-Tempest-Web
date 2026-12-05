@@ -1375,3 +1375,44 @@ fieldset.sheet:disabled .box {
 .addable.locked .addable-text {
   opacity: 0.6;
 }
+
+/* Hunter Edges: Perks listed under each Edge. */
+.perks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.perk {
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  opacity: 0.75;
+}
+
+.perk.taken {
+  opacity: 1;
+  border-color: var(--gold);
+}
+
+.perk p {
+  margin: 0.25rem 0;
+}
+
+.perk-head,
+.perk-owned {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.perk-name {
+  font-weight: 600;
+}
+
+.perk-owned input:not([type]) {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,5 +1,6 @@
 // Character creation and derived values, ported from CharacterData.cs.
 import { MERITS } from './generated/merits';
+import { EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
 import {
   abilityCostPerDot,
@@ -18,7 +19,9 @@ import {
   type BaseMerit,
   type BaseSpecificAbility,
   type CharacterData,
+  type CharacterEdge,
   type CharacterLearned,
+  type CharacterPerk,
   type CharacterMerit,
   type CharacterTypeId,
   CharacterType,
@@ -34,7 +37,9 @@ import {
 } from './types';
 import { AUSPICES, type AuspiceKey, RENOWN, type RenownKey, TRIBES, type TribeKey, getGift, getRite } from './werewolf';
 
-const meritById = new Map<number, BaseMerit>(MERITS.map((m) => [m.id, m]));
+/** Every Merit and Flaw: the vampire list from Unity, then the hand-written ones. */
+export const ALL_MERITS: BaseMerit[] = [...MERITS, ...HUNTER_MERITS];
+const meritById = new Map<number, BaseMerit>(ALL_MERITS.map((m) => [m.id, m]));
 const abilityById = new Map<number, BaseSpecificAbility>(SPECIFIC_ABILITIES.map((a) => [a.id, a]));
 
 export function getBaseMerit(id: number): BaseMerit | undefined {
@@ -84,6 +89,7 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     SpecificAbilities: [],
     Gifts: [],
     Rites: [],
+    Edges: [],
     Merits: [],
     Notes: [],
     Generation: 13,
@@ -141,8 +147,13 @@ export function xpPowers(c: CharacterData): number {
   );
 }
 
+/** XP for some of the character's power ratings. */
+export function xpPowerList(c: CharacterData, keys: readonly PowerKey[]): number {
+  return keys.reduce((t, p) => t + triangular(powerRating(c, p), experiencePerLevel(p)), 0);
+}
+
 export function xpRenown(c: CharacterData): number {
-  return RENOWN.reduce((t, r) => t + triangular(powerRating(c, r), experiencePerLevel(r)), 0);
+  return xpPowerList(c, RENOWN);
 }
 
 export function xpBloodPotency(c: CharacterData): number {
@@ -161,6 +172,18 @@ export function xpDisciplines(c: CharacterData): number {
     (t, a) => t + triangular(generalAbility(c, a), abilityCostPerDot(a, c.MainClass)),
     0,
   );
+}
+
+/** Edges cost 6 xp and Perks 3 xp each, unless marked free. */
+export function xpEdges(c: CharacterData): number {
+  return c.Edges.reduce(
+    (t, e) => t + (e.IsFree ? 0 : EDGE_XP) + e.Perks.reduce((u, p) => u + (p.IsFree ? 0 : PERK_XP), 0),
+    0,
+  );
+}
+
+export function hasConviction(c: CharacterData): boolean {
+  return 'CONVICTION' in c.PowerRatings;
 }
 
 export function xpMerits(c: CharacterData): number {
@@ -183,7 +206,7 @@ export function xpRites(c: CharacterData): number {
 }
 
 export function xpSpent(c: CharacterData): number {
-  return xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c);
+  return xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c) + xpEdges(c);
 }
 
 /** True when the character has any Renown (and so can use Gifts and Rites). */
@@ -198,6 +221,26 @@ export function totalRenown(c: CharacterData): number {
 /** The character's highest Renown (Glory on a tie), for pools that say "Renown". */
 export function highestRenown(c: CharacterData): RenownKey {
   return RENOWN.reduce((best, r) => (powerRating(c, r) > powerRating(c, best) ? r : best), RENOWN[0] as RenownKey);
+}
+
+function edgeList(raw: unknown): CharacterEdge[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CharacterEdge[] = [];
+  for (const x of raw) {
+    const key = typeof x?.Key === 'string' ? x.Key : null;
+    if (!key || seen.has(key) || !getEdge(key)) continue;
+    seen.add(key);
+    const perks: CharacterPerk[] = [];
+    for (const p of Array.isArray(x.Perks) ? x.Perks : []) {
+      const perk = typeof p?.Key === 'string' ? getPerk(key, p.Key) : undefined;
+      if (!perk) continue;
+      if (!perk.repeatable && perks.some((q) => q.Key === perk.key)) continue;
+      perks.push({ Key: perk.key, IsFree: p.IsFree === true, Note: typeof p.Note === 'string' ? p.Note : null });
+    }
+    out.push({ Key: key, IsFree: x.IsFree === true, Perks: perks });
+  }
+  return out;
 }
 
 function learnedList(raw: unknown, known: (key: string) => boolean): CharacterLearned[] {
@@ -224,7 +267,7 @@ export function maxResource(c: CharacterData, r: ResourceKey): number {
     case 'RAGE':
       return hasRenown(c) ? 5 : 0;
     case 'DESPERATION':
-      if (powerRating(c, 'CONVICTION') > 0) return 5;
+      if (hasConviction(c)) return 5;
       return Object.keys(c.PowerRatings).length === 0 ? 2 : 0;
     case 'GLAMOUR': return powerRating(c, 'WYRD') > 0 ? 10 : 0;
     case 'PLASM': return powerRating(c, 'SYNERGY') > 0 ? 10 : 0;
@@ -263,8 +306,26 @@ export function includedAbilities(c: CharacterData): BaseSpecificAbility[] {
   });
 }
 
-export function availableMerits(type: CharacterTypeId, isFlaw: boolean): BaseMerit[] {
-  return MERITS.filter((m) => m.characterType === type && m.isFlaw === isFlaw);
+/** The power ratings that open each game's Merits and Flaws. */
+const MERIT_POWERS: Partial<Record<CharacterTypeId, readonly PowerKey[]>> = {
+  [CharacterType.VAMPIRE]: ['BLOOD_POTENCY'],
+  [CharacterType.WEREWOLF]: RENOWN,
+  [CharacterType.HUNTER]: ['CONVICTION'],
+};
+
+/**
+ * Merits or Flaws the character can take, from the power ratings it has (a
+ * character with Blood Potency and Conviction sees both lists). Hunter ones are
+ * mortal Merits, so a character with no powers at all sees those.
+ */
+export function availableMerits(c: CharacterData, isFlaw: boolean): BaseMerit[] {
+  const has = (p: PowerKey) => p in c.PowerRatings;
+  const none = Object.keys(c.PowerRatings).length === 0;
+  return ALL_MERITS.filter((m) => {
+    if (m.isFlaw !== isFlaw) return false;
+    if (none && m.characterType === CharacterType.HUNTER) return true;
+    return (MERIT_POWERS[m.characterType as CharacterTypeId] ?? []).some(has);
+  });
 }
 
 export function isVampire(c: CharacterData): boolean {
@@ -300,6 +361,7 @@ export function parseCharacter(json: string): CharacterData {
     Notes: raw.Notes ?? [],
     Gifts: learnedList(raw.Gifts, (k) => getGift(k) !== undefined),
     Rites: learnedList(raw.Rites, (k) => getRite(k) !== undefined),
+    Edges: edgeList(raw.Edges),
   };
   delete (c as { Tribe?: unknown }).Tribe;
   delete (c as { Auspice?: unknown }).Auspice;

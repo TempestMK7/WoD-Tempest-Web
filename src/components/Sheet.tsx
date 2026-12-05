@@ -3,6 +3,7 @@ import {
   flawsOf,
   generalAbility,
   getBaseMerit,
+  hasConviction,
   hasRenown,
   highestPowerRating,
   includedAbilities,
@@ -17,7 +18,7 @@ import {
   xpBloodPotency,
   xpDisciplines,
   xpMerits,
-  xpPowers,
+  xpPowerList,
   xpRenown,
   totalRenown,
   xpSkills,
@@ -63,6 +64,7 @@ import {
 } from '../data/types';
 import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
+import { EdgesPanel } from './EdgesPanel';
 import { GiftsPanel } from './GiftsPanel';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
 import { RollDialog } from './RollDialog';
@@ -102,7 +104,8 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
   const maxAttribute = Math.max(highestPowerRating(c), 5);
   const spent = xpSpent(c);
   const powers = Object.keys(c.PowerRatings) as PowerKey[];
-  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && !(RENOWN as readonly string[]).includes(p));
+  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && p !== 'CONVICTION' && !(RENOWN as readonly string[]).includes(p));
+  const conviction = powerRating(c, 'CONVICTION');
   const renownPowers = RENOWN.filter((r) => r in c.PowerRatings);
 
   const clans = mainClassField(c);
@@ -452,7 +455,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel">
           <div className="panel-head">
             <h2>
-              Powers <span className="xp-tag">{xpPowers(c) - xpBloodPotency(c) - xpRenown(c)} xp</span>
+              Powers <span className="xp-tag">{xpPowerList(c, otherPowers)} xp</span>
             </h2>
           </div>
           <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>
@@ -488,6 +491,35 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
           </div>
         </section>
       )}
+
+      {hasConviction(c) && (
+        <section className="panel conviction">
+          <div className="panel-head">
+            <h2>
+              Conviction <span className="xp-tag">{xpPowerList(c, ['CONVICTION'])} xp</span>
+            </h2>
+          </div>
+          <div className="renown-grid">
+            <div>
+              <Dots
+                label="Conviction"
+                value={conviction}
+                max={Math.max(conviction, 10)}
+                min={1}
+                onChange={(v) => update({ PowerRatings: { ...c.PowerRatings, CONVICTION: v } })}
+              />
+              <PoolTrack
+                label={RESOURCE_LABELS.DESPERATION}
+                max={maxResource(c, 'DESPERATION')}
+                value={Math.min(resourceCount(c, 'DESPERATION'), maxResource(c, 'DESPERATION'))}
+                onChange={(v) => update({ Resources: { ...c.Resources, DESPERATION: v } })}
+              />
+            </div>
+          </div>
+          <p className="muted small">Tick Desperation in the roll window to add {resourceCount(c, 'DESPERATION')} desperation dice.</p>
+        </section>
+      )}
+      {hasConviction(c) && <EdgesPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
 
       {renownPowers.length > 0 && (
         <section className="panel renown">
@@ -662,7 +694,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       )}
       {addMerit && (
         <AddMeritDialog
-          characterType={c.CharacterType}
+          character={c}
           isFlaw={addMerit === 'flaw'}
           onAdd={(m) => update({ Merits: [...c.Merits, newMerit(m)] })}
           onClose={() => setAddMerit(null)}

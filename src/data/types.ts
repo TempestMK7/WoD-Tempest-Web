@@ -243,6 +243,20 @@ export interface CharacterLearned {
   IsFree: boolean;
 }
 
+/** A Hunter Edge and its Perks (keys from src/data/hunter.ts). */
+export interface CharacterEdge {
+  Key: string;
+  IsFree: boolean;
+  Perks: CharacterPerk[];
+}
+
+/** A Perk; repeatable ones (a creature type, a skill) say which in Note. */
+export interface CharacterPerk {
+  Key: string;
+  IsFree: boolean;
+  Note: string | null;
+}
+
 export interface CharacterNote {
   Contents: string | null;
 }
@@ -282,6 +296,7 @@ export interface CharacterData {
   /** Learned werewolf Gifts and Rites. Tribe and auspice live in MainClass / SubClass. */
   Gifts: CharacterLearned[];
   Rites: CharacterLearned[];
+  Edges: CharacterEdge[];
 }
 
 export function keysOf<T extends Record<string, number>>(obj: T): (keyof T & string)[] {
