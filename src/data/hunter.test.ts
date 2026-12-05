@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MERITS, availableMerits, createCharacter, maxResource, parseCharacter, serializeCharacter, xpEdges, xpSpent } from './character';
-import { EDGES, HUNTER_MERITS, getEdge } from './hunter';
+import { ALL_MERITS, availableMerits, createCharacter, creedOf, driveOf, maxResource, parseCharacter, serializeCharacter, xpEdges, xpSpent } from './character';
+import { CREEDS, CREED_FIELDS, DRIVES, DRIVE_REDEMPTIONS, EDGES, HUNTER_MERITS, getEdge } from './hunter';
+import { mainClassField, subClassField } from './rules';
 import { parsePools } from './pools';
-import { CharacterType } from './types';
+import { CharacterType, MainClass, SubClass } from './types';
 
 describe('hunter data', () => {
   it('has the 12 core Edges, each with Perks and pools the roll window understands', () => {
@@ -87,5 +88,30 @@ describe('edges on a character', () => {
     c.PowerRatings.CONVICTION = 1;
     expect(maxResource(c, 'DESPERATION')).toBe(5);
     expect(getEdge('ARTIFACT')?.category).toBe('Endowment');
+  });
+});
+
+describe('creed and drive', () => {
+  it("are picked in the header from Conviction, beside other powers' choices", () => {
+    const h = createCharacter(CharacterType.HUNTER);
+    expect(mainClassField(h)).toMatchObject({ label: 'Creed' });
+    expect(mainClassField(h).options).toHaveLength(5);
+    expect(subClassField(h)).toMatchObject({ label: 'Drive' });
+    expect(subClassField(h).options).toHaveLength(7);
+    const both = createCharacter(CharacterType.WEREWOLF);
+    both.PowerRatings.CONVICTION = 1;
+    expect(mainClassField(both).label).toBe('Tribe / Creed');
+    expect(subClassField(both).label).toBe('Auspice / Drive');
+  });
+
+  it('are stored in MainClass / SubClass and read back', () => {
+    const h = createCharacter(CharacterType.HUNTER);
+    h.MainClass = MainClass.INQUISITIVE;
+    h.SubClass = SubClass.ATONEMENT;
+    expect([creedOf(h), driveOf(h)]).toEqual(['INQUISITIVE', 'ATONEMENT']);
+    expect(parseCharacter(serializeCharacter(h))).toEqual(h);
+    expect(creedOf({ ...h, MainClass: MainClass.BRUJAH })).toBeNull();
+    for (const k of Object.keys(CREEDS)) expect(CREED_FIELDS[k as keyof typeof CREEDS]).toBeTruthy();
+    for (const k of Object.keys(DRIVES)) expect(DRIVE_REDEMPTIONS[k as keyof typeof DRIVES]).toBeTruthy();
   });
 });

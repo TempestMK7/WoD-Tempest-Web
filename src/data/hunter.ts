@@ -8,6 +8,48 @@
 // several choices are separated by "|" (the player picks one when taking the Edge).
 import { type BaseMerit, CharacterType } from './types';
 
+/** Hunter creeds (stored in MainClass, ids 3xx; keys match MainClass in types.ts). */
+export const CREEDS = {
+  ENTREPRENEURIAL: 'Entrepreneurial',
+  FAITHFUL: 'Faithful',
+  INQUISITIVE: 'Inquisitive',
+  MARTIAL: 'Martial',
+  UNDERGROUND: 'Underground',
+} as const;
+export type CreedKey = keyof typeof CREEDS;
+
+/** When a creed may add Desperation dice (its Creed Field), in short. */
+export const CREED_FIELDS: Record<CreedKey, string> = {
+  ENTREPRENEURIAL: 'Building, inventing, upgrading or fixing things during the Hunt.',
+  FAITHFUL: 'Any direct clash with the supernatural (physical, social or mental) during the Hunt.',
+  INQUISITIVE: 'Getting information during the Hunt: research, break-ins, questioning.',
+  MARTIAL: 'Physical fights during the Hunt, against the quarry or anyone else.',
+  UNDERGROUND: 'Stealth and deception that serve the Hunt.',
+};
+
+/** Hunter drives (stored in SubClass, ids 3xx). */
+export const DRIVES = {
+  CURIOSITY: 'Curiosity',
+  VENGEANCE: 'Vengeance',
+  OATH: 'Oath',
+  GREED: 'Greed',
+  PRIDE: 'Pride',
+  ENVY: 'Envy',
+  ATONEMENT: 'Atonement',
+} as const;
+export type DriveKey = keyof typeof DRIVES;
+
+/** What the cell must do to lift Despair, by drive (in short). */
+export const DRIVE_REDEMPTIONS: Record<DriveKey, string> = {
+  CURIOSITY: 'Learn something new about the quarry.',
+  VENGEANCE: 'Hurt the quarry (or one like it), directly or through someone else.',
+  OATH: 'Keep the oath, or bring it closer to being fulfilled.',
+  GREED: 'Take resources from the quarry or creatures like it.',
+  PRIDE: 'Beat the quarry at some kind of contest, directly or not.',
+  ENVY: "Win the quarry's favor, or get a sample of what gives it power.",
+  ATONEMENT: 'Shield someone (or a cellmate) from the quarry or one like it, taking the risk yourself.',
+};
+
 export type EdgeCategory = 'Asset' | 'Aptitude' | 'Endowment';
 
 export interface Perk {

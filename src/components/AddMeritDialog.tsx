@@ -17,9 +17,11 @@ function cost(m: BaseMerit): string {
 export function AddMeritDialog({ character, isFlaw, onAdd, onClose }: Props) {
   const [filter, setFilter] = useState('');
   const [added, setAdded] = useState<string | null>(null);
-  // Recomputed only when the power ratings change, not on every edit.
+  // Recomputed only when the power ratings or the merits taken change, not on every edit.
+  // Merits already taken drop out of the list; more dots on the sheet are more purchases.
   const powers = Object.keys(character.PowerRatings).sort().join();
-  const all = useMemo(() => availableMerits(character, isFlaw), [powers, isFlaw]);
+  const owned = character.Merits.map((m) => m.SelectedMerit).join();
+  const all = useMemo(() => availableMerits(character, isFlaw), [powers, owned, isFlaw]);
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
     if (!f) return all;
@@ -38,7 +40,7 @@ export function AddMeritDialog({ character, isFlaw, onAdd, onClose }: Props) {
         data-autofocus
       />
       {added && <p className="toast">Added {added}.</p>}
-      {all.length === 0 && <p className="muted">No {noun.toLowerCase()}s are written for these powers yet.</p>}
+      {all.length === 0 && <p className="muted">No more {noun.toLowerCase()}s to add for these powers.</p>}
       <div className="merit-list">
         {shown.map((m, i) => (
           <div key={m.id}>

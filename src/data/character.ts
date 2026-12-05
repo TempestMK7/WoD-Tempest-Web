@@ -1,7 +1,7 @@
 // Character creation and derived values, ported from CharacterData.cs.
 import { MERITS } from './generated/merits';
 import { WEREWOLF_MERITS } from './werewolfMerits';
-import { EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
+import { CREEDS, type CreedKey, DRIVES, type DriveKey, EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
 import {
   abilityCostPerDot,
@@ -107,6 +107,55 @@ export function recalculateHealth(c: CharacterData): CharacterData {
   };
 }
 
+/** Highest Blood Potency the character's Generation allows. */
+export function maxBloodPotency(c: CharacterData): number {
+  return Math.max(14 - c.Generation, 5);
+}
+
+/** Highest dot for Attributes and Skills: the highest power rating, at least 5. */
+export function maxTraitRating(c: CharacterData): number {
+  return Math.max(highestPowerRating(c), 5);
+}
+
+/** Highest dot for Disciplines: Blood Potency, at least 5. */
+export function maxDisciplineRating(c: CharacterData): number {
+  return Math.max(powerRating(c, 'BLOOD_POTENCY'), 5);
+}
+
+/**
+ * Lowers anything above what the character's ratings now allow: Blood Potency
+ * above its Generation's limit, then Attributes, Skills and Disciplines above
+ * their power-based limits. Returns the same object when nothing changes.
+ */
+export function clampToLimits(c: CharacterData): CharacterData {
+  let out = c;
+  const bp = powerRating(c, 'BLOOD_POTENCY');
+  if ('BLOOD_POTENCY' in c.PowerRatings && bp > maxBloodPotency(c)) {
+    out = { ...out, PowerRatings: { ...out.PowerRatings, BLOOD_POTENCY: maxBloodPotency(c) } };
+  }
+  const traitMax = maxTraitRating(out);
+  const clampRecord = <K extends string>(r: Partial<Record<K, number>>, max: number) => {
+    let changed = false;
+    const next = { ...r };
+    for (const k of Object.keys(r) as K[]) {
+      if ((r[k] ?? 0) > max) { next[k] = max; changed = true; }
+    }
+    return changed ? next : r;
+  };
+  const Attributes = clampRecord(out.Attributes, traitMax) as CharacterData['Attributes'];
+  const Skills = clampRecord(out.Skills, traitMax) as CharacterData['Skills'];
+  const disciplines = new Set<string>(disciplinesFor('BLOOD_POTENCY'));
+  const discMax = maxDisciplineRating(out);
+  let GeneralAbilities = out.GeneralAbilities;
+  for (const k of Object.keys(GeneralAbilities) as GeneralAbilityKey[]) {
+    if (disciplines.has(k) && (GeneralAbilities[k] ?? 0) > discMax) GeneralAbilities = { ...GeneralAbilities, [k]: discMax };
+  }
+  if (Attributes !== out.Attributes || Skills !== out.Skills || GeneralAbilities !== out.GeneralAbilities) {
+    out = { ...out, Attributes, Skills, GeneralAbilities };
+  }
+  return out;
+}
+
 export function powerRating(c: CharacterData, p: PowerKey): number {
   return c.PowerRatings[p] ?? 0;
 }
@@ -153,6 +202,7 @@ export function xpPowerList(c: CharacterData, keys: readonly PowerKey[]): number
   return keys.reduce((t, p) => t + triangular(powerRating(c, p), experiencePerLevel(p)), 0);
 }
 
+/** Each Renown dot costs 10 × its new level, counted separately for Glory, Honor and Wisdom. */
 export function xpRenown(c: CharacterData): number {
   return xpPowerList(c, RENOWN);
 }
@@ -196,14 +246,17 @@ export function xpMerits(c: CharacterData): number {
   }, 0);
 }
 
-/** Each Gift costs (how many Gifts you have with it) × 2; Gifts marked free cost nothing but still count. */
+export const GIFT_XP_PER_GIFT = 3;
+export const RITE_XP = 10;
+
+/** Each Gift costs (how many Gifts you have with it) × 3; Gifts marked free cost nothing but still count. */
 export function xpGifts(c: CharacterData): number {
-  return c.Gifts.reduce((t, g, i) => t + (g.IsFree ? 0 : (i + 1) * 2), 0);
+  return c.Gifts.reduce((t, g, i) => t + (g.IsFree ? 0 : (i + 1) * GIFT_XP_PER_GIFT), 0);
 }
 
-/** 5 per Rite not marked free. */
+/** 10 per Rite not marked free. */
 export function xpRites(c: CharacterData): number {
-  return c.Rites.filter((r) => !r.IsFree).length * 5;
+  return c.Rites.filter((r) => !r.IsFree).length * RITE_XP;
 }
 
 export function xpSpent(c: CharacterData): number {
@@ -322,8 +375,10 @@ const MERIT_POWERS: Partial<Record<CharacterTypeId, readonly PowerKey[]>> = {
 export function availableMerits(c: CharacterData, isFlaw: boolean): BaseMerit[] {
   const has = (p: PowerKey) => p in c.PowerRatings;
   const none = Object.keys(c.PowerRatings).length === 0;
+  // Merits the character already has are left out: more dots are more purchases of the same one.
+  const owned = new Set(c.Merits.map((m) => m.SelectedMerit));
   return ALL_MERITS.filter((m) => {
-    if (m.isFlaw !== isFlaw) return false;
+    if (m.isFlaw !== isFlaw || owned.has(m.id)) return false;
     if (none && m.characterType === CharacterType.HUNTER) return true;
     return (MERIT_POWERS[m.characterType as CharacterTypeId] ?? []).some(has);
   });
@@ -377,6 +432,18 @@ function legacyId<Id extends number>(ids: Record<string, Id>, allowed: object, k
 export function tribeOf(c: CharacterData): TribeKey | null {
   const k = mainClassKey(c.MainClass);
   return k && Object.hasOwn(TRIBES, k) ? (k as TribeKey) : null;
+}
+
+/** The character's hunter creed (stored in MainClass), or null. */
+export function creedOf(c: CharacterData): CreedKey | null {
+  const k = mainClassKey(c.MainClass);
+  return k && Object.hasOwn(CREEDS, k) ? (k as CreedKey) : null;
+}
+
+/** The character's hunter drive (stored in SubClass), or null. */
+export function driveOf(c: CharacterData): DriveKey | null {
+  const k = subClassKey(c.SubClass);
+  return k && Object.hasOwn(DRIVES, k) ? (k as DriveKey) : null;
 }
 
 /** The character's werewolf auspice (stored in SubClass), or null. */

@@ -82,7 +82,7 @@ describe('pools', () => {
 });
 
 describe('learning gifts and rites', () => {
-  it('charges (number of Gifts) × 2 per Gift and 5 per Rite, skipping free ones', () => {
+  it('charges (number of Gifts) × 3 per Gift and 10 per Rite, skipping free ones', () => {
     const c = createCharacter(CharacterType.WEREWOLF);
     const before = xpSpent(c);
     c.Gifts = [
@@ -95,9 +95,9 @@ describe('learning gifts and rites', () => {
       { Key: 'RAGE', IsFree: true },
       { Key: 'BINDING', IsFree: false },
     ];
-    expect(xpGifts(c)).toBe(8);
-    expect(xpRites(c)).toBe(5);
-    expect(xpSpent(c)).toBe(before + 13);
+    expect(xpGifts(c)).toBe(12);
+    expect(xpRites(c)).toBe(10);
+    expect(xpSpent(c)).toBe(before + 22);
   });
 
   it('saves and loads them, and drops unknown or repeated entries', () => {
@@ -147,6 +147,14 @@ describe('learning gifts and rites', () => {
     expect(maxResource(c, 'RAGE')).toBe(5);
     expect(xpRenown(c)).toBe(0);
   });
+
+  it('charges 10 × the new level for each Renown dot, per Renown', () => {
+    const c = createCharacter(CharacterType.WEREWOLF);
+    c.PowerRatings = { GLORY: 3, HONOR: 0, WISDOM: 0 };
+    expect(xpRenown(c)).toBe(60);
+    c.PowerRatings = { GLORY: 3, HONOR: 3, WISDOM: 3 };
+    expect(xpRenown(c)).toBe(180);
+  });
 });
 
 describe('werewolf merits', () => {
@@ -161,5 +169,15 @@ describe('werewolf merits', () => {
     expect(availableMerits(createCharacter(CharacterType.VAMPIRE), false).some((m) => m.key === 'CLEMENT_LUPUS')).toBe(false);
     wolf.PowerRatings = { GLORY: 0 };
     expect(availableMerits(wolf, false)).toHaveLength(shown.length);
+  });
+
+  it('leaves out Merits and Flaws the character already has', () => {
+    const wolf = createCharacter(CharacterType.WEREWOLF);
+    const caern = WEREWOLF_MERITS.find((m) => m.key === 'CAERN_ACCESS')!;
+    const before = availableMerits(wolf, false).length;
+    wolf.Merits = [{ SelectedMerit: caern.id, MeritValue: 1, NoteContents: null, IsFree: false }];
+    const after = availableMerits(wolf, false);
+    expect(after).toHaveLength(before - 1);
+    expect(after.some((m) => m.id === caern.id)).toBe(false);
   });
 });

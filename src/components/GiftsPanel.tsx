@@ -1,7 +1,7 @@
 // Werewolf Gifts and Rites on the sheet: what the character has
 // learned, and dialogs to learn more. Shown for any character with Renown.
 import { useMemo, useState } from 'react';
-import { auspiceOf, totalRenown, tribeOf, xpGifts, xpRites } from '../data/character';
+import { GIFT_XP_PER_GIFT, RITE_XP, auspiceOf, totalRenown, tribeOf, xpGifts, xpRites } from '../data/character';
 import { POWER_LABELS } from '../data/rules';
 import type { BaseSpecificAbility, CharacterData, CharacterLearned } from '../data/types';
 import {
@@ -104,7 +104,7 @@ export function GiftsPanel({ character: c, update, onRoll }: Props) {
     <section className="panel gifts">
       <div className="panel-head">
         <h2>
-          Gifts <span className="xp-tag">{xpGifts(c)} xp</span>
+          Gifts <span className="xp-tag">({xpGifts(c)} xp)</span>
         </h2>
         <button type="button" className="btn" onClick={() => setAdding('gift')}>
           + Gift
@@ -112,17 +112,17 @@ export function GiftsPanel({ character: c, update, onRoll }: Props) {
       </div>
       {c.Gifts.length === 0 && <p className="muted small">No Gifts yet. A new Garou starts with three: one Native, one from their auspice, one from their tribe.</p>}
       {c.Gifts.map((l) => learnedRow('Gifts', l))}
-      {c.Gifts.length > 0 && <p className="muted small">Each new Gift costs (number of Gifts) × 2 xp. Tick Free for starting Gifts.</p>}
+      {c.Gifts.length > 0 && <p className="muted small">Each new Gift costs (number of Gifts) × {GIFT_XP_PER_GIFT} xp. Tick Free for starting Gifts.</p>}
 
       <div className="panel-head">
         <h2>
-          Rites <span className="xp-tag">{xpRites(c)} xp</span>
+          Rites <span className="xp-tag">({xpRites(c)} xp)</span>
         </h2>
         <button type="button" className="btn" onClick={() => setAdding('rite')}>
           + Rite
         </button>
       </div>
-      {c.Rites.length === 0 && <p className="muted small">No Rites yet. Each Rite costs 5 xp.</p>}
+      {c.Rites.length === 0 && <p className="muted small">No Rites yet. Each Rite costs {RITE_XP} xp.</p>}
       {c.Rites.map((l) => learnedRow('Rites', l))}
 
       {adding === 'gift' && (
@@ -157,7 +157,8 @@ function AddGiftDialog({ character: c, onAdd, onClose }: { character: CharacterD
     return [...all.values()].sort((a, b) => a.totalRenown - b.totalRenown || a.gift.name.localeCompare(b.gift.name));
   }, [everything, tribe, auspice]);
 
-  const shown = options.filter((o) => matches([o.gift.name, o.gift.description, o.gift.pool, ...o.groups.map(giftGroupLabel)], filter));
+  // Gifts already learned are left out of the list.
+  const shown = options.filter((o) => !have.has(o.gift.key) && matches([o.gift.name, o.gift.description, o.gift.pool, ...o.groups.map(giftGroupLabel)], filter));
 
   return (
     <Dialog title="Learn a Gift" onClose={onClose} wide>
@@ -170,7 +171,6 @@ function AddGiftDialog({ character: c, onAdd, onClose }: { character: CharacterD
       <div className="merit-list">
         {shown.map((o, i) => {
           const locked = o.totalRenown > renown;
-          const owned = have.has(o.gift.key);
           return (
             <div key={o.gift.key}>
               {(i === 0 || shown[i - 1].totalRenown !== o.totalRenown) && <h3 className="merit-group">Total Renown {o.totalRenown}</h3>}
@@ -188,14 +188,13 @@ function AddGiftDialog({ character: c, onAdd, onClose }: { character: CharacterD
                 <button
                   type="button"
                   className="btn"
-                  disabled={owned}
                   title={locked ? `Needs Total Renown ${o.totalRenown} (you have ${renown})` : undefined}
                   onClick={() => {
                     onAdd(o.gift.key);
                     setAdded(o.gift.name);
                   }}
                 >
-                  {owned ? 'Known' : locked ? `Learn (needs ${o.totalRenown})` : 'Learn'}
+                  {locked ? `Learn (needs ${o.totalRenown})` : 'Learn'}
                 </button>
               </div>
             </div>
@@ -219,7 +218,7 @@ function AddRiteDialog({ character: c, onAdd, onClose }: { character: CharacterD
   const [filter, setFilter] = useState('');
   const [added, setAdded] = useState<string | null>(null);
   const have = new Set(c.Rites.map((x) => x.Key));
-  const shown = RITES.filter((r: Rite) => matches([r.name, r.description, r.pool], filter));
+  const shown = RITES.filter((r: Rite) => !have.has(r.key) && matches([r.name, r.description, r.pool], filter));
   return (
     <Dialog title="Learn a Rite" onClose={onClose} wide>
       <input type="search" className="filter" placeholder="Filter Rites…" value={filter} onChange={(e) => setFilter(e.target.value)} data-autofocus />
@@ -238,13 +237,12 @@ function AddRiteDialog({ character: c, onAdd, onClose }: { character: CharacterD
               <button
                 type="button"
                 className="btn"
-                disabled={have.has(r.key)}
                 onClick={() => {
                   onAdd(r.key);
                   setAdded(r.name);
                 }}
               >
-                {have.has(r.key) ? 'Known' : 'Learn'}
+                Learn
               </button>
             </div>
           </div>
