@@ -3,7 +3,7 @@
 // character with Blood Potency and any dot in one of those disciplines.
 import { useState } from 'react';
 import { generalAbility, xpRituals } from '../data/character';
-import { RITUALS, RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, type Ritual, type RitualDiscipline, getRitual, ritualKind } from '../data/rituals';
+import { RITUALS, RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, type Ritual, type RitualDiscipline, getRitual, ritualCostText, ritualKind } from '../data/rituals';
 import { GENERAL_ABILITY_LABELS } from '../data/rules';
 import type { BaseSpecificAbility, CharacterData, CharacterLearned } from '../data/types';
 import { Dialog } from './Dialog';
@@ -25,7 +25,7 @@ function RitualMeta({ r }: { r: Ritual }) {
         {label(r.discipline)} {r.level}
       </dd>
       <dt>Cost</dt>
-      <dd>{r.cost}</dd>
+      <dd>{ritualCostText(r)}</dd>
       {r.pool && (
         <>
           <dt>Roll</dt>
@@ -34,7 +34,7 @@ function RitualMeta({ r }: { r: Ritual }) {
       )}
       {r.requires && (
         <>
-          <dt>{ritualKind(r) === 'Ceremony' ? 'Prerequisite' : 'Origin'}</dt>
+          <dt>{ritualKind(r) === 'Ceremony' ? 'Prerequisite' : 'Requires'}</dt>
           <dd>{r.requires}</dd>
         </>
       )}
@@ -135,7 +135,7 @@ function AddRitualDialog({ character: c, onAdd, onClose }: { character: Characte
               <div className={`addable${locked ? ' locked' : ''}`}>
                 <div className="addable-text">
                   <div className="addable-title">
-                    {r.name} <span className="muted">({r.requires ? `${r.requires} · ` : ''}{r.cost})</span>
+                    {r.name} <span className="muted">({r.requires ? `${r.requires} · ` : ''}{ritualCostText(r)})</span>
                   </div>
                   <p>{r.description}</p>
                   {r.pool && <p className="muted small">{r.pool.split('|').join(' or ')}</p>}
