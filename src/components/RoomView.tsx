@@ -355,9 +355,6 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
               <button type="button" className="btn small" onClick={() => setQuickRoll(true)} disabled={sending}>
                 Dice…
               </button>
-              <button type="button" className="btn small" onClick={() => post({ rouse: true })} disabled={sending} title="Roll one die: 6+ passes, otherwise Hunger rises">
-                Rouse
-              </button>
               <button type="submit" className="btn small primary" disabled={sending || !text.trim()}>
                 Send
               </button>

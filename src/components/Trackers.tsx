@@ -127,10 +127,12 @@ interface PoolProps {
   max: number;
   value: number;
   onChange: (value: number) => void;
+  /** Leave out the "2/5" count beside the label. */
+  hideCount?: boolean;
 }
 
 /** A pool of filled boxes (Blood, Humanity, Rage...). Click to set, right-click to spend one. */
-export function PoolTrack({ label, max, value, onChange }: PoolProps) {
+export function PoolTrack({ label, max, value, onChange, hideCount }: PoolProps) {
   const boxes: ReactNode[] = [];
   for (let i = 0; i < max; i++) {
     const full = i < value;
@@ -153,9 +155,11 @@ export function PoolTrack({ label, max, value, onChange }: PoolProps) {
     <div className="track">
       <div className="track-head">
         <span className="track-label">{label}</span>
-        <span className="track-sub">
-          {value}/{max}
-        </span>
+        {!hideCount && (
+          <span className="track-sub">
+            {value}/{max}
+          </span>
+        )}
       </div>
       <div className="boxes">{inFives(boxes, 'box-group')}</div>
     </div>
