@@ -10,8 +10,9 @@ It began as a port of an earlier Unity app. The rules data (merits, flaws and di
 - Vampire: clan, predator type, generation, Blood Potency, blood pool, humanity, disciplines (clan disciplines cost less) and every discipline power the character's ratings unlock, with a search filter
 - Other creature types: their core power ratings, resource pool and soul trait (abilities and merits still to be written)
 - Merits and flaws picked from the rules list, with notes and a "free" toggle
-- **Werewolf Gifts and Rites**: pick a tribe and auspice, learn Gifts from the Native, auspice and tribe lists (gated by Total Renown) and Rites, with xp costs and Roll buttons. Mechanics follow the W5 core book; descriptions are short summaries (`src/data/werewolf.ts`)
-- Dice-pool builder that produces the `/r` command (hunger dice, rage dice, desperation, blood surge, forms...). Click an attribute for attribute + attribute, a skill for attribute + skill, a discipline for attribute + discipline
+- **Renown panel** (any character with Glory, Honor or Wisdom): Renown ratings (0 and up), Total Renown, Rage, Harano and Hauglosk. Tribe and auspice are picked in the header, where a vampire picks clan and predator type (stored in `MainClass` / `SubClass`)
+- **Werewolf Gifts and Rites**: learn Gifts from the Native, auspice and tribe lists (gated by Total Renown) and Rites, with xp costs and Roll buttons. Mechanics follow the W5 core book; descriptions are short summaries (`src/data/werewolf.ts`)
+- Dice-pool builder that produces the `/r` command (hunger dice, rage dice equal to current Rage, desperation, blood surge, forms...). Click an attribute for attribute + attribute, a skill for attribute + skill, a discipline for attribute + discipline
 - Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
 - **Download** a character to a `.txt` file and **open** it again later (same format as the old Unity app, whose saves open too)
 - **Play as a guest** without a Google account: pick a name, keep characters in the browser (and in files), join games from an invite link. Hosting a game needs a Google sign-in.

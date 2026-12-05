@@ -8,7 +8,9 @@ import {
   defaultResource,
   disciplinesFor,
   experiencePerLevel,
+  mainClassKey,
   soulStart,
+  subClassKey,
 } from './rules';
 import {
   Attribute,
@@ -21,14 +23,16 @@ import {
   type CharacterTypeId,
   CharacterType,
   type GeneralAbilityKey,
+  MainClass,
   type PowerKey,
   type ResourceKey,
   Skill,
   type SkillKey,
   type SoulKey,
+  SubClass,
   keysOf,
 } from './types';
-import { AUSPICES, RENOWN, type RenownKey, TRIBES, getGift, getRite } from './werewolf';
+import { AUSPICES, type AuspiceKey, RENOWN, type RenownKey, TRIBES, type TribeKey, getGift, getRite } from './werewolf';
 
 const meritById = new Map<number, BaseMerit>(MERITS.map((m) => [m.id, m]));
 const abilityById = new Map<number, BaseSpecificAbility>(SPECIFIC_ABILITIES.map((a) => [a.id, a]));
@@ -78,8 +82,6 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     Specializations: [],
     GeneralAbilities: {},
     SpecificAbilities: [],
-    Tribe: null,
-    Auspice: null,
     Gifts: [],
     Rites: [],
     Merits: [],
@@ -137,6 +139,10 @@ export function xpPowers(c: CharacterData): number {
     (t, p) => t + triangular(powerRating(c, p), experiencePerLevel(p)),
     0,
   );
+}
+
+export function xpRenown(c: CharacterData): number {
+  return RENOWN.reduce((t, r) => t + triangular(powerRating(c, r), experiencePerLevel(r)), 0);
 }
 
 export function xpBloodPotency(c: CharacterData): number {
@@ -216,7 +222,7 @@ export function maxResource(c: CharacterData, r: ResourceKey): number {
       return bp * 5;
     }
     case 'RAGE':
-      return powerRating(c, 'HONOR') > 0 || powerRating(c, 'GLORY') > 0 || powerRating(c, 'WISDOM') > 0 ? 5 : 0;
+      return hasRenown(c) ? 5 : 0;
     case 'DESPERATION':
       if (powerRating(c, 'CONVICTION') > 0) return 5;
       return Object.keys(c.PowerRatings).length === 0 ? 2 : 0;
@@ -270,7 +276,8 @@ export function isVampire(c: CharacterData): boolean {
  * missing fields so older or hand-edited files still open.
  */
 export function parseCharacter(json: string): CharacterData {
-  const raw = JSON.parse(json) as Partial<CharacterData>;
+  // Tribe / Auspice: string keys from saves made before they moved into MainClass / SubClass.
+  const raw = JSON.parse(json) as Partial<CharacterData> & { Tribe?: unknown; Auspice?: unknown };
   if (typeof raw !== 'object' || raw === null || typeof raw.CharacterType !== 'number') {
     throw new Error('This file is not a character sheet.');
   }
@@ -279,8 +286,8 @@ export function parseCharacter(json: string): CharacterData {
     ...base,
     ...raw,
     Name: raw.Name ?? '',
-    MainClass: raw.MainClass ?? null,
-    SubClass: raw.SubClass ?? null,
+    MainClass: raw.MainClass ?? legacyId(MainClass, TRIBES, raw.Tribe),
+    SubClass: raw.SubClass ?? legacyId(SubClass, AUSPICES, raw.Auspice),
     PowerRatings: raw.PowerRatings ?? base.PowerRatings,
     Resources: raw.Resources ?? base.Resources,
     Souls: raw.Souls ?? base.Souls,
@@ -291,12 +298,28 @@ export function parseCharacter(json: string): CharacterData {
     SpecificAbilities: raw.SpecificAbilities ?? [],
     Merits: (raw.Merits ?? []).filter((m) => getBaseMerit(m.SelectedMerit)),
     Notes: raw.Notes ?? [],
-    Tribe: typeof raw.Tribe === 'string' && Object.hasOwn(TRIBES, raw.Tribe) ? raw.Tribe : null,
-    Auspice: typeof raw.Auspice === 'string' && Object.hasOwn(AUSPICES, raw.Auspice) ? raw.Auspice : null,
     Gifts: learnedList(raw.Gifts, (k) => getGift(k) !== undefined),
     Rites: learnedList(raw.Rites, (k) => getRite(k) !== undefined),
   };
+  delete (c as { Tribe?: unknown }).Tribe;
+  delete (c as { Auspice?: unknown }).Auspice;
   return recalculateHealth(c);
+}
+
+function legacyId<Id extends number>(ids: Record<string, Id>, allowed: object, key: unknown): Id | null {
+  return typeof key === 'string' && Object.hasOwn(allowed, key) ? ids[key] : null;
+}
+
+/** The character's werewolf tribe (stored in MainClass), or null. */
+export function tribeOf(c: CharacterData): TribeKey | null {
+  const k = mainClassKey(c.MainClass);
+  return k && Object.hasOwn(TRIBES, k) ? (k as TribeKey) : null;
+}
+
+/** The character's werewolf auspice (stored in SubClass), or null. */
+export function auspiceOf(c: CharacterData): AuspiceKey | null {
+  const k = subClassKey(c.SubClass);
+  return k && Object.hasOwn(AUSPICES, k) ? (k as AuspiceKey) : null;
 }
 
 export function serializeCharacter(c: CharacterData): string {

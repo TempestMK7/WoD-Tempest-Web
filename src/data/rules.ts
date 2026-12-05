@@ -15,7 +15,9 @@ import {
   type MainClassKey,
   type SubClassKey,
   type CharacterTypeKey,
+  type CharacterData,
 } from './types';
+import { AUSPICES, RENOWN, TRIBES } from './werewolf';
 
 export const CHARACTER_TYPE_LABELS: Record<CharacterTypeKey, string> = {
   HUMAN: 'Human',
@@ -187,6 +189,7 @@ export const MAIN_CLASS_LABELS: Record<MainClassKey, string> = {
   TREMERE: 'Tremere',
   TZIMISCE: 'Tzimisce',
   VENTRUE: 'Ventrue',
+  ...TRIBES,
 };
 
 export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
@@ -208,18 +211,45 @@ export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
   SIREN: 'Siren',
   TITHE_COLLECTOR: 'Tithe Collector',
   TRAPDOOR: 'Trapdoor',
+  ...AUSPICES,
 };
 
-/** Clan options per character type (only vampires have them so far). */
-export function mainClassOptions(type: CharacterTypeId): { id: MainClassId; label: string }[] {
-  if (type !== CharacterType.VAMPIRE) return [];
-  return (Object.keys(MainClass) as MainClassKey[]).map((k) => ({ id: MainClass[k], label: MAIN_CLASS_LABELS[k] }));
+const CLANS = (Object.keys(MainClass) as MainClassKey[]).filter((k) => MainClass[k] < 200);
+const PREDATORS = (Object.keys(SubClass) as SubClassKey[]).filter((k) => SubClass[k] < 200);
+const hasBlood = (c: CharacterData) => 'BLOOD_POTENCY' in c.PowerRatings;
+const hasRenownRatings = (c: CharacterData) => RENOWN.some((r) => r in c.PowerRatings);
+
+export interface ClassField<Id> {
+  /** "Clan", "Tribe", or both for a character with both powers. */
+  label: string;
+  options: { id: Id; label: string }[];
 }
 
-/** Predator-type options per character type (only vampires have them so far). */
-export function subClassOptions(type: CharacterTypeId): { id: SubClassId; label: string }[] {
-  if (type !== CharacterType.VAMPIRE) return [];
-  return (Object.keys(SubClass) as SubClassKey[]).map((k) => ({ id: SubClass[k], label: SUB_CLASS_LABELS[k] }));
+/** Clan and/or tribe choices, from the powers the character has. */
+export function mainClassField(c: CharacterData): ClassField<MainClassId> {
+  const keys: MainClassKey[] = [];
+  const labels: string[] = [];
+  if (hasBlood(c)) { keys.push(...CLANS); labels.push('Clan'); }
+  if (hasRenownRatings(c)) { keys.push(...(Object.keys(TRIBES) as MainClassKey[])); labels.push('Tribe'); }
+  return { label: labels.join(' / '), options: keys.map((k) => ({ id: MainClass[k], label: MAIN_CLASS_LABELS[k] })) };
+}
+
+/** Predator type and/or auspice choices, from the powers the character has. */
+export function subClassField(c: CharacterData): ClassField<SubClassId> {
+  const keys: SubClassKey[] = [];
+  const labels: string[] = [];
+  if (hasBlood(c)) { keys.push(...PREDATORS); labels.push('Predator Type'); }
+  if (hasRenownRatings(c)) { keys.push(...(Object.keys(AUSPICES) as SubClassKey[])); labels.push('Auspice'); }
+  return { label: labels.join(' / '), options: keys.map((k) => ({ id: SubClass[k], label: SUB_CLASS_LABELS[k] })) };
+}
+
+/** The MainClass / SubClass key for an id, e.g. 211 → "SILVER_FANGS". */
+export function mainClassKey(id: MainClassId | null): MainClassKey | null {
+  return id == null ? null : ((Object.keys(MainClass) as MainClassKey[]).find((k) => MainClass[k] === id) ?? null);
+}
+
+export function subClassKey(id: SubClassId | null): SubClassKey | null {
+  return id == null ? null : ((Object.keys(SubClass) as SubClassKey[]).find((k) => SubClass[k] === id) ?? null);
 }
 
 export function mainClassLabel(id: MainClassId | null): string {

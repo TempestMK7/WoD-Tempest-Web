@@ -18,6 +18,8 @@ import {
   xpDisciplines,
   xpMerits,
   xpPowers,
+  xpRenown,
+  totalRenown,
   xpSkills,
   xpSpent,
 } from '../data/character';
@@ -36,10 +38,10 @@ import {
   characterTypeKey,
   defaultResource,
   isClanDiscipline,
-  mainClassOptions,
+  mainClassField,
   powerBonus,
   soulMax,
-  subClassOptions,
+  subClassField,
   surgeBonus,
 } from '../data/rules';
 import type { RollType } from '../data/roll';
@@ -59,6 +61,7 @@ import {
   type SubClassId,
   keysOf,
 } from '../data/types';
+import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
 import { GiftsPanel } from './GiftsPanel';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
@@ -99,10 +102,11 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
   const maxAttribute = Math.max(highestPowerRating(c), 5);
   const spent = xpSpent(c);
   const powers = Object.keys(c.PowerRatings) as PowerKey[];
-  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY');
+  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && !(RENOWN as readonly string[]).includes(p));
+  const renownPowers = RENOWN.filter((r) => r in c.PowerRatings);
 
-  const clans = mainClassOptions(c.CharacterType);
-  const predators = subClassOptions(c.CharacterType);
+  const clans = mainClassField(c);
+  const predators = subClassField(c);
 
   const included = useMemo(() => includedAbilities(c), [c]);
   const shownAbilities = useMemo(() => included.filter((a) => abilityMatches(a, abilityFilter)), [included, abilityFilter]);
@@ -183,15 +187,15 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
           <span>Name</span>
           <input value={c.Name} placeholder="Character name" onChange={(e) => update({ Name: e.target.value })} />
         </label>
-        {clans.length > 0 && (
+        {clans.options.length > 0 && (
           <label className="field">
-            <span>Clan</span>
+            <span>{clans.label}</span>
             <select
               value={c.MainClass ?? ''}
               onChange={(e) => update({ MainClass: e.target.value === '' ? null : (Number(e.target.value) as MainClassId) })}
             >
               <option value="">Unselected</option>
-              {clans.map((o) => (
+              {clans.options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>
@@ -199,15 +203,15 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
             </select>
           </label>
         )}
-        {predators.length > 0 && (
+        {predators.options.length > 0 && (
           <label className="field">
-            <span>Predator Type</span>
+            <span>{predators.label}</span>
             <select
               value={c.SubClass ?? ''}
               onChange={(e) => update({ SubClass: e.target.value === '' ? null : (Number(e.target.value) as SubClassId) })}
             >
               <option value="">Unselected</option>
-              {predators.map((o) => (
+              {predators.options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
                 </option>
@@ -448,10 +452,10 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         <section className="panel">
           <div className="panel-head">
             <h2>
-              Powers <span className="xp-tag">{xpPowers(c)} xp</span>
+              Powers <span className="xp-tag">{xpPowers(c) - xpBloodPotency(c) - xpRenown(c)} xp</span>
             </h2>
           </div>
-          {!hasRenown(c) && <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>}
+          <p className="muted small">Only the core ratings exist for this character type so far; abilities and merits are still to be written.</p>
           <div className="columns">
             <div className="column">
               {otherPowers.map((p) => (
@@ -478,6 +482,44 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
                 ) : null,
               )}
               {[...new Set(otherPowers.flatMap((p) => associatedSouls(p)))].map((s: SoulKey) => (
+                <PoolTrack key={s} label={SOUL_LABELS[s]} max={soulMax(s)} value={soulCount(c, s)} onChange={(v) => update({ Souls: { ...c.Souls, [s]: v } })} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {renownPowers.length > 0 && (
+        <section className="panel renown">
+          <div className="panel-head">
+            <h2>
+              Renown <span className="xp-tag">{xpRenown(c)} xp</span>
+            </h2>
+            <div className="total-renown">
+              <span className="track-label">Total Renown</span>
+              <strong>{totalRenown(c)}</strong>
+            </div>
+          </div>
+          <div className="renown-grid">
+            <div>
+              {renownPowers.map((p) => (
+                <Dots
+                  key={p}
+                  label={POWER_LABELS[p]}
+                  value={powerRating(c, p)}
+                  max={Math.max(powerRating(c, p), 5)}
+                  onChange={(v) => update({ PowerRatings: { ...c.PowerRatings, [p]: v } })}
+                />
+              ))}
+              <PoolTrack
+                label={RESOURCE_LABELS.RAGE}
+                max={maxResource(c, 'RAGE')}
+                value={Math.min(resourceCount(c, 'RAGE'), maxResource(c, 'RAGE'))}
+                onChange={(v) => update({ Resources: { ...c.Resources, RAGE: v } })}
+              />
+            </div>
+            <div className="renown-souls">
+              {(['HARANO', 'HAUGLOSK'] as const).map((s) => (
                 <PoolTrack key={s} label={SOUL_LABELS[s]} max={soulMax(s)} value={soulCount(c, s)} onChange={(v) => update({ Souls: { ...c.Souls, [s]: v } })} />
               ))}
             </div>

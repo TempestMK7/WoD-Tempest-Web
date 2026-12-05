@@ -141,6 +141,18 @@ export const MainClass = {
   TREMERE: 113,
   TZIMISCE: 114,
   VENTRUE: 115,
+  // Werewolf tribes (keys match TRIBES in werewolf.ts).
+  BLACK_FURIES: 201,
+  BONE_GNAWERS: 202,
+  CHILDREN_OF_GAIA: 203,
+  GALESTALKERS: 204,
+  GHOST_COUNCIL: 205,
+  GLASS_WALKERS: 206,
+  HART_WARDENS: 207,
+  RED_TALONS: 208,
+  SHADOW_LORDS: 209,
+  SILENT_STRIDERS: 210,
+  SILVER_FANGS: 211,
 } as const;
 export type MainClassKey = keyof typeof MainClass;
 export type MainClassId = (typeof MainClass)[MainClassKey];
@@ -164,6 +176,12 @@ export const SubClass = {
   SIREN: 116,
   TITHE_COLLECTOR: 117,
   TRAPDOOR: 118,
+  // Werewolf auspices (keys match AUSPICES in werewolf.ts).
+  RAGABASH: 201,
+  THEURGE: 202,
+  PHILODOX: 203,
+  GALLIARD: 204,
+  AHROUN: 205,
 } as const;
 export type SubClassKey = keyof typeof SubClass;
 export type SubClassId = (typeof SubClass)[SubClassKey];
@@ -232,7 +250,9 @@ export interface CharacterNote {
 export interface CharacterData {
   CharacterType: CharacterTypeId;
   Name: string;
+  /** Clan (vampires) or tribe (werewolves). */
   MainClass: MainClassId | null;
+  /** Predator type (vampires) or auspice (werewolves). */
   SubClass: SubClassId | null;
 
   MaxHealth: number;
@@ -259,9 +279,7 @@ export interface CharacterData {
 
   Generation: number;
 
-  /** Werewolf tribe and auspice (keys of TRIBES / AUSPICES), for any character with Renown. */
-  Tribe: string | null;
-  Auspice: string | null;
+  /** Learned werewolf Gifts and Rites. Tribe and auspice live in MainClass / SubClass. */
   Gifts: CharacterLearned[];
   Rites: CharacterLearned[];
 }

@@ -787,8 +787,13 @@ textarea {
 @media (max-width: 760px) {
   .columns,
   .discipline-grid,
-  .blood-grid {
+  .blood-grid,
+  .renown-grid {
     grid-template-columns: 1fr;
+  }
+
+  .renown-souls {
+    align-items: stretch;
   }
 
   .trackers {
@@ -1312,19 +1317,23 @@ fieldset.sheet:disabled .box {
 
 /* ---------- werewolf gifts ---------- */
 
-.gift-picks {
+.renown-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem 1.5rem;
+}
+
+/* Harano and Hauglosk sit on the right edge of the Renown panel. */
+.renown-souls {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-direction: column;
   align-items: flex-end;
-  margin-bottom: 0.75rem;
 }
 
 .total-renown {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-left: auto;
 }
 
 .total-renown strong {
