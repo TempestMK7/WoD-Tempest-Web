@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { CfnOutput, Duration, RemovalPolicy, SecretValue, Stack, type StackProps } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
-import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import { HttpJwtAuthorizer, HttpLambdaAuthorizer, HttpLambdaResponseType } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
@@ -10,6 +10,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import type { Construct } from 'constructs';
 import { REGION, type Settings, domainsFor, originsFor } from './config';
@@ -124,19 +125,27 @@ export class BackendStack extends Stack {
       bundling: { minify: true, sourceMap: true, target: 'node22', externalModules: [] as string[] },
     };
 
+    // Guest passes (players who don't sign in) are signed with this generated key.
+    const guestSecret = new secretsmanager.Secret(this, 'GuestSecret', {
+      description: 'Signs WoD Tempest guest passes',
+      generateSecretString: { passwordLength: 64, excludePunctuation: true },
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const identityEnv = {
+      USER_POOL_ID: pool.userPoolId,
+      CLIENT_ID: client.userPoolClientId,
+      GUEST_SECRET_ARN: guestSecret.secretArn,
+    };
+
     // Live updates for rooms: a WebSocket API. Its function checks the player's token and membership on connect.
     const liveFn = new nodejs.NodejsFunction(this, 'Live', {
       ...functionDefaults,
       entry: repo('server/src/live.ts'),
-      environment: {
-        GAMES_TABLE: games.tableName,
-        USER_POOL_ID: pool.userPoolId,
-        CLIENT_ID: client.userPoolClientId,
-        NODE_OPTIONS: '--enable-source-maps',
-      },
+      environment: { GAMES_TABLE: games.tableName, ...identityEnv, NODE_OPTIONS: '--enable-source-maps' },
       logGroup: new logs.LogGroup(this, 'LiveLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
     });
     games.grantReadWriteData(liveFn);
+    guestSecret.grantRead(liveFn);
     const liveIntegration = new WebSocketLambdaIntegration('Live', liveFn);
     const live = new apigw.WebSocketApi(this, 'LiveApi', {
       connectRouteOptions: { integration: liveIntegration },
@@ -157,6 +166,7 @@ export class BackendStack extends Stack {
         TABLE_NAME: table.tableName,
         GAMES_TABLE: games.tableName,
         WS_MANAGEMENT_URL: liveStage.callbackUrl,
+        GUEST_SECRET_ARN: guestSecret.secretArn,
         NODE_OPTIONS: '--enable-source-maps',
       },
       logGroup: new logs.LogGroup(this, 'ApiLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
@@ -164,6 +174,21 @@ export class BackendStack extends Stack {
     table.grantReadWriteData(fn);
     games.grantReadWriteData(fn);
     liveStage.grantManagementApiAccess(fn);
+    guestSecret.grantRead(fn);
+
+    // Room routes accept a Google sign-in or a guest pass.
+    const authorizerFn = new nodejs.NodejsFunction(this, 'Authorizer', {
+      ...functionDefaults,
+      entry: repo('server/src/authorizer.ts'),
+      environment: { ...identityEnv, NODE_OPTIONS: '--enable-source-maps' },
+      logGroup: new logs.LogGroup(this, 'AuthorizerLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
+    });
+    guestSecret.grantRead(authorizerFn);
+    const playerOrGuest = new HttpLambdaAuthorizer('PlayerOrGuest', authorizerFn, {
+      responseTypes: [HttpLambdaResponseType.SIMPLE],
+      identitySource: ['$request.header.Authorization'],
+      resultsCacheTtl: Duration.minutes(5),
+    });
 
     const certificate = new acm.Certificate(this, 'ApiCertificate', { domainName: domains.api, validation: acm.CertificateValidation.fromDns(zone) });
     const apiDomain = new apigw.DomainName(this, 'ApiDomain', { domainName: domains.api, certificate });
@@ -190,13 +215,15 @@ export class BackendStack extends Stack {
       integration,
       authorizer,
     });
-    api.addRoutes({ path: '/rooms', methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST], integration, authorizer });
+    api.addRoutes({ path: '/rooms', methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST], integration, authorizer: playerOrGuest });
     api.addRoutes({
       path: '/rooms/{proxy+}',
       methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST, apigw.HttpMethod.DELETE],
       integration,
-      authorizer,
+      authorizer: playerOrGuest,
     });
+    // Anyone may ask for a guest pass (rate-limited by the stage throttle below).
+    api.addRoutes({ path: '/guest', methods: [apigw.HttpMethod.POST], integration });
 
     // A ceiling on requests, so a runaway script cannot run up a bill.
     const stage = api.defaultStage?.node.defaultChild as apigw.CfnStage;

@@ -139,4 +139,49 @@ describe('rooms', () => {
     expect(older.messages.length).toBeGreaterThan(0);
     expect(older.messages.at(-1)!.messageId < first.messages[0].messageId).toBe(true);
   });
+
+  describe('guests', () => {
+    const G = 'guest_0000-0001';
+    const sheet = { CharacterType: 1, Name: 'Nadia', Notes: [] };
+
+    it('cannot host a room', async () => {
+      const { call } = setup();
+      const r = await call(G, 'POST', '/rooms', { name: 'Mine', displayName: 'Guest' });
+      expect(r.status).toBe(403);
+    });
+
+    it('joins with a sheet copy that only the host and the guest can see', async () => {
+      const { call, events } = await withRoom();
+      const j = await call(G, 'POST', `/rooms/${ROOM}/join`, { displayName: 'Gus', characterId: 'local-0001', sheet });
+      expect(j.status).toBe(200);
+      expect(j.body).toMatchObject({ me: { characterName: 'Nadia' } });
+      expect(JSON.stringify(j.body)).not.toContain('guestSheet');
+      // other players never receive the copy
+      const view = await call('p1', 'GET', `/rooms/${ROOM}`);
+      expect(JSON.stringify(view.body)).not.toContain('guestSheet');
+      expect(JSON.stringify(events)).not.toContain('guestSheet');
+      expect((await call('host', 'GET', `/rooms/${ROOM}/sheets/${G}`)).body).toMatchObject({ data: { Name: 'Nadia' } });
+      expect((await call(G, 'GET', `/rooms/${ROOM}/sheets/${G}`)).status).toBe(200);
+      expect((await call('p1', 'GET', `/rooms/${ROOM}/sheets/${G}`)).status).toBe(403);
+    });
+
+    it('needs the sheet to join with a character, but may join without one', async () => {
+      const { call } = await withRoom();
+      expect((await call(G, 'POST', `/rooms/${ROOM}/join`, { displayName: 'Gus', characterId: 'local-0001' })).status).toBe(400);
+      expect((await call(G, 'POST', `/rooms/${ROOM}/join`, { displayName: 'Gus', characterId: null })).status).toBe(200);
+    });
+
+    it('keeps the copy current and announces a new name', async () => {
+      const { call, events } = await withRoom();
+      await call(G, 'POST', `/rooms/${ROOM}/join`, { displayName: 'Gus', characterId: 'local-0001', sheet });
+      const before = events.length;
+      expect((await call(G, 'POST', `/rooms/${ROOM}/sheet`, { sheet: { ...sheet, Notes: [{ Contents: 'x' }] } })).status).toBe(204);
+      expect(events.length).toBe(before); // same name: nothing to announce
+      await call(G, 'POST', `/rooms/${ROOM}/sheet`, { sheet: { ...sheet, Name: 'Nadia the Bold' } });
+      expect(events.at(-1)).toMatchObject({ type: 'members' });
+      expect((await call('host', 'GET', `/rooms/${ROOM}/sheets/${G}`)).body).toMatchObject({ data: { Name: 'Nadia the Bold' } });
+      // signed-in players do not use this
+      expect((await call('p1', 'POST', `/rooms/${ROOM}/sheet`, { sheet })).status).toBe(400);
+    });
+  });
 });

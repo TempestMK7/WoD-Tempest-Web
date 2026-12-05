@@ -3,7 +3,7 @@ import type { RollRequest } from '../../shared/dice';
 import { CHARACTER_TYPE_LABELS, characterTypeKey } from '../data/rules';
 import { hungerOf } from '../data/roll';
 import type { CharacterData, CharacterTypeId } from '../data/types';
-import type { Member, Message, PostBody, RoomEvent, RoomLookup, RoomService, RoomState } from '../rooms';
+import { type Member, type Message, type PostBody, type RoomEvent, type RoomLookup, type RoomService, type RoomState, isGuest } from '../rooms';
 import type { CharacterStore, CharacterSummary } from '../store';
 import { useSheetEditor } from '../useSheetEditor';
 import { ChatLog } from './ChatLog';
@@ -42,6 +42,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
   const [copied, setCopied] = useState(false);
   const editor = useSheetEditor(store, describeError);
   const loadedCharacter = useRef<string | null>(null);
+  const guest = isGuest(rooms.userId);
 
   const refresh = useCallback(async () => {
     try {
@@ -112,6 +113,21 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
     }
     editor.load(myCharacterId).catch((e) => setError(describeError(e)));
   }, [myCharacterId, editor, describeError]);
+
+  // Guests' sheets live on their device: keep the room's copy (what the host sees) current.
+  const guestSheet = guest && myCharacterId && editor.open?.id === myCharacterId ? editor.open.data : null;
+  const firstCopy = useRef(true);
+  useEffect(() => {
+    if (!guestSheet) return;
+    if (firstCopy.current) {
+      firstCopy.current = false; // the copy was sent when joining
+      return;
+    }
+    const t = window.setTimeout(() => {
+      rooms.updateSheet(roomId, guestSheet).catch((e) => setError(describeError(e)));
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [guestSheet, rooms, roomId, describeError]);
 
   const post = async (body: PostBody) => {
     setSending(true);
@@ -393,7 +409,8 @@ function Players({
 
   const pick = async (characterId: string) => {
     try {
-      await rooms.join(roomId, state.me.displayName, characterId || null);
+      const sheet = characterId && isGuest(rooms.userId) ? (await store.get(characterId)).data : undefined;
+      await rooms.join(roomId, state.me.displayName, characterId || null, sheet);
       setChanging(false);
     } catch (e) {
       setError(describeError(e));
@@ -498,7 +515,9 @@ function JoinRoom({
     setBusy(true);
     setError(null);
     try {
-      await rooms.join(lookup.room.roomId, name.trim() || 'Player', characterId || null);
+      // Guests bring a copy of their sheet (it lives in their browser).
+      const sheet = characterId && isGuest(rooms.userId) ? (await store.get(characterId)).data : undefined;
+      await rooms.join(lookup.room.roomId, name.trim() || 'Player', characterId || null, sheet);
       onJoined();
     } catch (err) {
       setError(describeError(err));
