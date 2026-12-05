@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   auspiceOf,
+  availableMerits,
   createCharacter,
   highestRenown,
   maxResource,
@@ -15,6 +16,7 @@ import {
 } from './character';
 import { parsePool, parsePools, poolAbility } from './pools';
 import { mainClassField, subClassField } from './rules';
+import { WEREWOLF_MERITS } from './werewolfMerits';
 import { CharacterType, MainClass, SubClass } from './types';
 import { AUSPICES, GIFTS, GIFT_LISTS, RITES, TRIBES, getGift, giftOptions } from './werewolf';
 
@@ -144,5 +146,20 @@ describe('learning gifts and rites', () => {
     c.PowerRatings = { GLORY: 0, HONOR: 0, WISDOM: 0 };
     expect(maxResource(c, 'RAGE')).toBe(5);
     expect(xpRenown(c)).toBe(0);
+  });
+});
+
+describe('werewolf merits', () => {
+  it('lists unique Merits and Flaws for characters with Renown only', () => {
+    expect(new Set(WEREWOLF_MERITS.map((m) => m.key)).size).toBe(WEREWOLF_MERITS.length);
+    expect(JSON.stringify(WEREWOLF_MERITS)).not.toMatch(/order\s*#|\d{7,}/i);
+    const wolf = createCharacter(CharacterType.WEREWOLF);
+    const shown = availableMerits(wolf, false);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((m) => m.characterType === CharacterType.WEREWOLF)).toBe(true);
+    expect(availableMerits(wolf, true).some((m) => m.key === 'MOON_THRALL')).toBe(true);
+    expect(availableMerits(createCharacter(CharacterType.VAMPIRE), false).some((m) => m.key === 'CLEMENT_LUPUS')).toBe(false);
+    wolf.PowerRatings = { GLORY: 0 };
+    expect(availableMerits(wolf, false)).toHaveLength(shown.length);
   });
 });

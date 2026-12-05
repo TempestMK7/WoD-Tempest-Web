@@ -1,5 +1,6 @@
 // Character creation and derived values, ported from CharacterData.cs.
 import { MERITS } from './generated/merits';
+import { WEREWOLF_MERITS } from './werewolfMerits';
 import { EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
 import {
@@ -38,7 +39,7 @@ import {
 import { AUSPICES, type AuspiceKey, RENOWN, type RenownKey, TRIBES, type TribeKey, getGift, getRite } from './werewolf';
 
 /** Every Merit and Flaw: the vampire list from Unity, then the hand-written ones. */
-export const ALL_MERITS: BaseMerit[] = [...MERITS, ...HUNTER_MERITS];
+export const ALL_MERITS: BaseMerit[] = [...MERITS, ...WEREWOLF_MERITS, ...HUNTER_MERITS];
 const meritById = new Map<number, BaseMerit>(ALL_MERITS.map((m) => [m.id, m]));
 const abilityById = new Map<number, BaseSpecificAbility>(SPECIFIC_ABILITIES.map((a) => [a.id, a]));
 
