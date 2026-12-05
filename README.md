@@ -82,4 +82,19 @@ npx cdk deploy --all -c stage=dev -c hostedZoneId=<zone id> -c googleClientId=<c
 
 Deploying without `googleClientId` creates everything but sign-in won't work until it is added.
 
-Settings (CDK context): `stage` (`dev` | `prod`), `hostedZoneId` (required), `zoneName` (default `wodtempest.com`), `googleClientId`, `googleSecretName` (default `wodtempest/google`), `siteDir` (default `../dist`).
+### Automatic deploys (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`) runs all tests and the build on every pull request.
+- **Deploy** (`.github/workflows/deploy.yml`) tests, then deploys **dev** on every push to `main`. **Prod** is manual: Actions → Deploy → Run workflow, choose `prod`, type `prod` in the confirm box.
+
+GitHub signs in to AWS through OIDC (no stored keys) with the role `wodtempest-github-deploy`, which only trusts the `main` branch. One-time setup:
+
+1. Deploy the Ops stack by hand (it reuses the account's GitHub OIDC provider if there is one):
+   ```sh
+   cd infra
+   npx cdk deploy WodTempest-shared-Ops -c hostedZoneId=<zone id>      -c githubProviderArn=arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com      -c githubSubjectPrefix=<sub_claim_prefix without "repo:">
+   ```
+   `githubSubjectPrefix` is needed when the repository uses immutable OIDC subjects: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`.
+2. In the repository settings (Secrets and variables → Actions) add the secrets `AWS_DEPLOY_ROLE_ARN` (the stack's `DeployRoleArn` output) and `HOSTED_ZONE_ID`, and the variable `GOOGLE_CLIENT_ID`.
+
+Settings (CDK context): `stage` (`dev` | `prod`), `hostedZoneId` (required), `zoneName` (default `wodtempest.com`), `googleClientId`, `googleSecretName` (default `wodtempest/google`), `siteDir` (default `../dist`); for the Ops stack also `githubRepo`, `githubSubjectPrefix`, `githubProviderArn`.

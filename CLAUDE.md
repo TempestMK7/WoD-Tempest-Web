@@ -17,7 +17,8 @@ Guidance for Claude Code when working in this repository.
 ## AWS
 
 - Use the `puzzlevidio` AWS CLI profile (region us-east-1). Never the default profile.
-- Deploy only with the owner's go-ahead. Stacks: `WodTempest-<stage>-Backend` and `WodTempest-<stage>-Web`.
+- Deploy only with the owner's go-ahead. Stacks: `WodTempest-shared-Ops` (GitHub deploy role, by hand), `WodTempest-<stage>-Backend` and `WodTempest-<stage>-Web`.
+- GitHub Actions deploys dev on every push to `main` (`.github/workflows/deploy.yml`); prod only by hand from the Actions tab.
 
 ## Design direction (from the owner)
 

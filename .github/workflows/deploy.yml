@@ -1,0 +1,103 @@
+name: Deploy
+
+# Dev deploys by itself: every push to main is tested, then deployed to dev.wodtempest.com
+# (changes that only touch Markdown files are skipped).
+# Prod deploys by hand only: Actions > Deploy > Run workflow (from main), choose "prod" and
+# type the word prod in the confirm box.
+#
+# AWS sign-in is through OIDC (no stored keys); the role trusts the main branch only.
+# Repository settings (Settings > Secrets and variables > Actions):
+#   secret   AWS_DEPLOY_ROLE_ARN   the role made by the WodTempest-shared-Ops stack
+#   secret   HOSTED_ZONE_ID        Route 53 zone of wodtempest.com
+#   variable GOOGLE_CLIENT_ID      Google OAuth client id (the secret is in Secrets Manager)
+# The role ARN and zone id are secrets only so they are masked in this public repo's logs.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Which stage
+        type: choice
+        options: [dev, prod]
+        default: dev
+      confirm:
+        description: 'For prod only: type the word prod'
+        type: string
+        default: ''
+
+permissions:
+  id-token: write
+  contents: read
+
+# One deploy per stage at a time.
+concurrency:
+  group: deploy-${{ inputs.stage || 'dev' }}
+
+jobs:
+  test:
+    name: Tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Production has to be asked for
+        if: inputs.stage == 'prod' && inputs.confirm != 'prod'
+        run: |
+          echo "::error::To deploy production, type the word prod in the confirm box."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Infrastructure tests
+        working-directory: infra
+        run: |
+          npm ci
+          npm test
+
+  deploy:
+    name: Deploy ${{ inputs.stage || 'dev' }}
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      STAGE: ${{ inputs.stage || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            infra/package-lock.json
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Build the site
+        run: |
+          npm ci
+          npm run build
+      - name: Deploy the stacks (also uploads the site)
+        working-directory: infra
+        env:
+          ZONE: ${{ secrets.HOSTED_ZONE_ID }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          npm ci
+          npx cdk deploy "WodTempest-$STAGE-Backend" "WodTempest-$STAGE-Web" \
+            --require-approval never --progress events \
+            -c "stage=$STAGE" -c "hostedZoneId=$ZONE" -c "googleClientId=$GOOGLE_CLIENT_ID"
+      - name: Summary
+        run: |
+          SITE=$([ "$STAGE" = prod ] && echo https://wodtempest.com || echo https://dev.wodtempest.com)
+          echo "Deployed $STAGE from $(git rev-parse --short HEAD): $SITE" >> "$GITHUB_STEP_SUMMARY"
