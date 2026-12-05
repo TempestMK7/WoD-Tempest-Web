@@ -1,7 +1,7 @@
-// Werewolf Gifts and Rites on the sheet: tribe and auspice, what the character has
+// Werewolf Gifts and Rites on the sheet: what the character has
 // learned, and dialogs to learn more. Shown for any character with Renown.
 import { useMemo, useState } from 'react';
-import { totalRenown, xpGifts, xpRites } from '../data/character';
+import { auspiceOf, totalRenown, tribeOf, xpGifts, xpRites } from '../data/character';
 import { parsePools, poolAbility } from '../data/pools';
 import { POWER_LABELS } from '../data/rules';
 import type { BaseSpecificAbility, CharacterData, CharacterLearned } from '../data/types';
@@ -27,9 +27,6 @@ interface Props {
   update: (patch: Partial<CharacterData>) => void;
   onRoll: (ability: BaseSpecificAbility) => void;
 }
-
-const tribeOf = (c: CharacterData) => (c.Tribe && c.Tribe in TRIBES ? (c.Tribe as TribeKey) : null);
-const auspiceOf = (c: CharacterData) => (c.Auspice && c.Auspice in AUSPICES ? (c.Auspice as AuspiceKey) : null);
 
 function sourcesText(key: string): string {
   return giftSources(key)
@@ -80,7 +77,6 @@ function GiftMeta({ gift }: { gift: Gift }) {
 
 export function GiftsPanel({ character: c, update, onRoll }: Props) {
   const [adding, setAdding] = useState<'gift' | 'rite' | null>(null);
-  const renown = totalRenown(c);
 
   const setLearned = (field: 'Gifts' | 'Rites', key: string, patch: Partial<CharacterLearned> | null) =>
     update({
@@ -131,34 +127,6 @@ export function GiftsPanel({ character: c, update, onRoll }: Props) {
         <button type="button" className="btn" onClick={() => setAdding('gift')}>
           + Gift
         </button>
-      </div>
-      <div className="gift-picks">
-        <label className="field">
-          <span>Tribe</span>
-          <select value={c.Tribe ?? ''} onChange={(e) => update({ Tribe: e.target.value || null })}>
-            <option value="">Unselected</option>
-            {Object.entries(TRIBES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Auspice</span>
-          <select value={c.Auspice ?? ''} onChange={(e) => update({ Auspice: e.target.value || null })}>
-            <option value="">Unselected</option>
-            {Object.entries(AUSPICES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="total-renown">
-          <span className="track-label">Total Renown</span>
-          <strong>{renown}</strong>
-        </div>
       </div>
       {c.Gifts.length === 0 && <p className="muted small">No Gifts yet. A new Garou starts with three: one Native, one from their auspice, one from their tribe.</p>}
       {c.Gifts.map((l) => learnedRow('Gifts', l))}

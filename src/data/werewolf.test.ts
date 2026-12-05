@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createCharacter, highestRenown, parseCharacter, serializeCharacter, totalRenown, xpGifts, xpRites, xpSpent } from './character';
+import {
+  auspiceOf,
+  createCharacter,
+  highestRenown,
+  maxResource,
+  parseCharacter,
+  serializeCharacter,
+  totalRenown,
+  tribeOf,
+  xpGifts,
+  xpRenown,
+  xpRites,
+  xpSpent,
+} from './character';
 import { parsePool, parsePools, poolAbility } from './pools';
-import { CharacterType } from './types';
+import { mainClassField, subClassField } from './rules';
+import { CharacterType, MainClass, SubClass } from './types';
 import { AUSPICES, GIFTS, GIFT_LISTS, RITES, TRIBES, getGift, giftOptions } from './werewolf';
 
 describe('werewolf gifts data', () => {
@@ -86,19 +100,49 @@ describe('learning gifts and rites', () => {
 
   it('saves and loads them, and drops unknown or repeated entries', () => {
     const c = createCharacter(CharacterType.WEREWOLF);
-    c.Tribe = 'SILVER_FANGS';
-    c.Auspice = 'PHILODOX';
+    c.MainClass = MainClass.SILVER_FANGS;
+    c.SubClass = SubClass.PHILODOX;
     c.Gifts = [{ Key: 'GEAS', IsFree: false }];
     expect(parseCharacter(serializeCharacter(c))).toEqual(c);
+    expect([tribeOf(c), auspiceOf(c)]).toEqual(['SILVER_FANGS', 'PHILODOX']);
     const raw = JSON.parse(serializeCharacter(c));
     raw.Gifts = [{ Key: 'GEAS' }, { Key: 'GEAS' }, { Key: 'NOT_A_GIFT' }, 'junk'];
-    raw.Tribe = 'NOPE';
     const loaded = parseCharacter(JSON.stringify(raw));
     expect(loaded.Gifts).toEqual([{ Key: 'GEAS', IsFree: false }]);
-    expect(loaded.Tribe).toBeNull();
     delete raw.Gifts;
     delete raw.Rites;
-    delete raw.Auspice;
-    expect(parseCharacter(JSON.stringify(raw))).toMatchObject({ Gifts: [], Rites: [], Auspice: null });
+    expect(parseCharacter(JSON.stringify(raw))).toMatchObject({ Gifts: [], Rites: [] });
+  });
+
+  it('moves the old Tribe / Auspice fields into MainClass / SubClass', () => {
+    const raw = JSON.parse(serializeCharacter(createCharacter(CharacterType.WEREWOLF)));
+    raw.Tribe = 'GLASS_WALKERS';
+    raw.Auspice = 'THEURGE';
+    const c = parseCharacter(JSON.stringify(raw));
+    expect([c.MainClass, c.SubClass]).toEqual([MainClass.GLASS_WALKERS, SubClass.THEURGE]);
+    expect(c).not.toHaveProperty('Tribe');
+    raw.Tribe = 'NOPE';
+    raw.Auspice = 7;
+    expect(parseCharacter(JSON.stringify(raw))).toMatchObject({ MainClass: null, SubClass: null });
+  });
+
+  it('shows tribe and auspice choices only with Renown, beside clan ones with Blood Potency', () => {
+    const wolf = createCharacter(CharacterType.WEREWOLF);
+    expect(mainClassField(wolf).label).toBe('Tribe');
+    expect(mainClassField(wolf).options).toHaveLength(11);
+    expect(subClassField(wolf)).toMatchObject({ label: 'Auspice' });
+    expect(tribeOf({ ...wolf, MainClass: MainClass.BRUJAH })).toBeNull();
+    const both = createCharacter(CharacterType.VAMPIRE);
+    both.PowerRatings.GLORY = 0;
+    expect(mainClassField(both).label).toBe('Clan / Tribe');
+    expect(subClassField(both).options).toHaveLength(18 + 5);
+    expect(mainClassField(createCharacter(CharacterType.HUMAN)).options).toEqual([]);
+  });
+
+  it('lets Renown drop to 0 and keeps Rage while any Renown rating exists', () => {
+    const c = createCharacter(CharacterType.WEREWOLF);
+    c.PowerRatings = { GLORY: 0, HONOR: 0, WISDOM: 0 };
+    expect(maxResource(c, 'RAGE')).toBe(5);
+    expect(xpRenown(c)).toBe(0);
   });
 });

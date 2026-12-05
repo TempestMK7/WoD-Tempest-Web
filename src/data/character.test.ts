@@ -151,10 +151,14 @@ describe('roll commands', () => {
     expect(rollCommand(c, o)).toBe('/r 5dv');
   });
 
-  it('adds rage dice for werewolves', () => {
+  it('turns one die into a rage die per point of current Rage', () => {
     const c = createCharacter(CharacterType.WEREWOLF);
+    const o = { type: 'attribute' as const, attribute: 'STRENGTH' as const, second: 'DEXTERITY' as const, crinos: true };
+    expect(rollCommand(c, o)).toBe('/r 6dw');
     c.Resources.RAGE = 2;
-    expect(rollCommand(c, { type: 'attribute', attribute: 'STRENGTH', second: 'DEXTERITY', crinos: true })).toBe('/r 6dw + 3dr');
+    expect(rollCommand(c, o)).toBe('/r 4dw + 2dr');
+    c.Resources.RAGE = 5;
+    expect(rollCommand(c, { type: 'attribute', attribute: 'STRENGTH', second: 'DEXTERITY' })).toBe('/r 2dr');
   });
 
   it('adds desperation dice for hunters when ticked', () => {

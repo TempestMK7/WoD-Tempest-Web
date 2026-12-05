@@ -88,8 +88,11 @@ export function rollTerms(c: CharacterData, o: RollOptions): { system: DiceSyste
       const hunger = Math.max(0, Math.min(hungerOf(c), dice));
       return { system: 'v5', regular: dice - hunger, special: hunger };
     }
-    case CharacterType.WEREWOLF:
-      return { system: 'w5', regular: dice, special: Math.max(0, Math.min(MAX_SPECIAL, 5 - resourceCount(c, 'RAGE'))) };
+    case CharacterType.WEREWOLF: {
+      // W5: Rage dice replace regular dice, one per point of current Rage.
+      const rage = Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'RAGE'), dice));
+      return { system: 'w5', regular: dice - rage, special: rage };
+    }
     default:
       return { system: 'h5', regular: dice, special: o.desperation ? Math.max(0, Math.min(MAX_SPECIAL, resourceCount(c, 'DESPERATION'))) : 0 };
   }
