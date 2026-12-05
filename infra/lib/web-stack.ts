@@ -14,6 +14,7 @@ export interface WebStackProps extends StackProps {
   apiUrl: string;
   authUrl: string;
   clientId: string;
+  liveUrl: string;
 }
 
 /**
@@ -47,7 +48,7 @@ export class WebStack extends Stack {
         contentSecurityPolicy: {
           contentSecurityPolicy: [
             "default-src 'self'",
-            `connect-src 'self' ${props.apiUrl} ${props.authUrl}`,
+            `connect-src 'self' ${props.apiUrl} ${props.authUrl} ${props.liveUrl}`,
             "img-src 'self' data:",
             "style-src 'self'",
             "script-src 'self'",
@@ -85,7 +86,7 @@ export class WebStack extends Stack {
       destinationBucket: bucket,
       sources: [
         s3deploy.Source.asset(s.siteDir),
-        s3deploy.Source.jsonData('config.json', { apiUrl: props.apiUrl, authUrl: props.authUrl, clientId: props.clientId }),
+        s3deploy.Source.jsonData('config.json', { apiUrl: props.apiUrl, authUrl: props.authUrl, clientId: props.clientId, liveUrl: props.liveUrl }),
       ],
       distribution,
       distributionPaths: ['/*'],

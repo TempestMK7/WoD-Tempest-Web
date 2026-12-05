@@ -19,7 +19,6 @@ describe('infrastructure', () => {
   it('builds the dev stage with Google sign-in', () => {
     const t = synth({ stage: 'dev', googleClientId: 'test.apps.googleusercontent.com' });
     const backend = t('WodTempest-dev-Backend');
-    backend.resourceCountIs('AWS::DynamoDB::GlobalTable', 1);
     backend.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', { ProviderName: 'Google' });
     backend.hasResourceProperties('AWS::Cognito::UserPoolClient', {
       CallbackURLs: ['https://dev.wodtempest.com/', 'http://localhost:5180/', 'http://localhost:5173/'],
@@ -28,7 +27,14 @@ describe('infrastructure', () => {
     });
     backend.hasResourceProperties('AWS::Cognito::UserPoolDomain', { Domain: 'wodtempest-dev' });
     backend.hasResourceProperties('AWS::ApiGatewayV2::DomainName', { DomainName: 'api.dev.wodtempest.com' });
-    backend.resourceCountIs('AWS::ApiGatewayV2::Route', 4);
+    backend.resourceCountIs('AWS::DynamoDB::GlobalTable', 2);
+    backend.hasResourceProperties('AWS::DynamoDB::GlobalTable', {
+      TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
+      GlobalSecondaryIndexes: [Match.objectLike({ IndexName: 'byUser' })],
+    });
+    backend.hasResourceProperties('AWS::ApiGatewayV2::Api', { ProtocolType: 'WEBSOCKET' });
+    // 4 character routes + 5 room routes on HTTP, 3 on the WebSocket API
+    backend.resourceCountIs('AWS::ApiGatewayV2::Route', 12);
     backend.hasResourceProperties('AWS::ApiGatewayV2::Authorizer', { AuthorizerType: 'JWT' });
 
     const web = t('WodTempest-dev-Web');

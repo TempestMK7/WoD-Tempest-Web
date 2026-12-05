@@ -9,6 +9,8 @@ export interface AppConfig {
   authUrl: string;
   /** Cognito app client id (public: the sign-in uses PKCE, no secret). */
   clientId: string;
+  /** WebSocket URL for live game rooms (wss://...). */
+  liveUrl: string | null;
 }
 
 export async function loadConfig(): Promise<AppConfig | null> {
@@ -17,7 +19,12 @@ export async function loadConfig(): Promise<AppConfig | null> {
     if (!r.ok) return null;
     const c = (await r.json()) as Partial<AppConfig>;
     if (!c.apiUrl || !c.authUrl || !c.clientId) return null;
-    return { apiUrl: c.apiUrl.replace(/\/+$/, ''), authUrl: c.authUrl.replace(/\/+$/, ''), clientId: c.clientId };
+    return {
+      apiUrl: c.apiUrl.replace(/\/+$/, ''),
+      authUrl: c.authUrl.replace(/\/+$/, ''),
+      clientId: c.clientId,
+      liveUrl: c.liveUrl ? c.liveUrl.replace(/\/+$/, '') : null,
+    };
   } catch {
     return null;
   }

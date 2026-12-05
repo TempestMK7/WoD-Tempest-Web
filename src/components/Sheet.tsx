@@ -61,6 +61,7 @@ import {
 import { AddMeritDialog } from './AddMeritDialog';
 import { abilityMatches, costText, requirementText, rollText } from './labels';
 import { RollDialog } from './RollDialog';
+import type { RollRequest as DiceRollRequest } from '../../shared/dice';
 import { DamageTrack, Dots, PoolTrack } from './Trackers';
 
 interface Props {
@@ -69,6 +70,12 @@ interface Props {
   onBack: () => void;
   /** Save state shown in the header ("Saved", "Saving…"). */
   status?: ReactNode;
+  /** In a game room: rolls go to the chat. */
+  onRollToChat?: (request: DiceRollRequest) => void;
+  /** Show the sheet without letting anything change (the host viewing a player's sheet). */
+  readOnly?: boolean;
+  /** Hide the page header (inside a game room). */
+  embedded?: boolean;
 }
 
 interface RollRequest {
@@ -78,7 +85,7 @@ interface RollRequest {
   second?: AttributeKey | SkillKey | GeneralAbilityKey;
 }
 
-export function Sheet({ character: c, onChange, onBack, status }: Props) {
+export function Sheet({ character: c, onChange, onBack, status, onRollToChat, readOnly, embedded }: Props) {
   const [roll, setRoll] = useState<RollRequest | null>(null);
   const [addMerit, setAddMerit] = useState<'merit' | 'flaw' | null>(null);
   const [abilityFilter, setAbilityFilter] = useState('');
@@ -152,7 +159,8 @@ export function Sheet({ character: c, onChange, onBack, status }: Props) {
   const typeKey = characterTypeKey(c.CharacterType);
 
   return (
-    <div className="sheet">
+    <fieldset className="sheet" disabled={readOnly}>
+      {!embedded && (
       <header className="sheet-head">
         <button type="button" className="btn ghost" onClick={onBack}>
           ← Characters
@@ -160,6 +168,13 @@ export function Sheet({ character: c, onChange, onBack, status }: Props) {
         <h1 className="game-title">{CHARACTER_GAME_LABELS[typeKey]}</h1>
         <div className="save-status">{status}</div>
       </header>
+      )}
+      {embedded && (
+        <div className="sheet-embedded-head">
+          <span className="game-label">{CHARACTER_GAME_LABELS[typeKey]}</span>
+          <span className="save-status">{readOnly ? 'Read only' : status}</span>
+        </div>
+      )}
 
       <section className="panel identity">
         <label className="field grow">
@@ -595,6 +610,7 @@ export function Sheet({ character: c, onChange, onBack, status }: Props) {
           initialAttribute={roll.attribute}
           initialSecond={roll.second}
           onClose={() => setRoll(null)}
+          onRollToChat={onRollToChat}
         />
       )}
       {addMerit && (
@@ -605,6 +621,6 @@ export function Sheet({ character: c, onChange, onBack, status }: Props) {
           onClose={() => setAddMerit(null)}
         />
       )}
-    </div>
+    </fieldset>
   );
 }

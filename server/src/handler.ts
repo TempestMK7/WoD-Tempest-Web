@@ -3,6 +3,8 @@ import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { type CharacterRepo, type CharacterSummary, type StoredCharacter, handle } from './characters';
+import { dynamoGamesRepo, websocketBroadcaster } from './games-dynamo';
+import { type SheetSource, handleRooms } from './rooms';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -73,17 +75,26 @@ export const dynamoRepo: CharacterRepo = {
   },
 };
 
+/** Characters as the rooms see them (to join with one, and for the host to view sheets). */
+const sheets: SheetSource = {
+  async get(userId, characterId) {
+    const item = await dynamoRepo.get(userId, characterId);
+    return item ? { name: item.name, data: JSON.parse(item.data) } : null;
+  },
+};
+
 export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    const res = await handle(
-      {
-        method: event.requestContext.http.method,
-        path: event.rawPath,
-        userId: event.requestContext.authorizer?.jwt?.claims?.sub as string | undefined,
-        body: event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body,
-      },
-      dynamoRepo,
-    );
+    const req = {
+      method: event.requestContext.http.method,
+      path: event.rawPath,
+      userId: event.requestContext.authorizer?.jwt?.claims?.sub as string | undefined,
+      body: event.body && event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body,
+      query: event.queryStringParameters,
+    };
+    const res = req.path.startsWith('/rooms')
+      ? await handleRooms(req, { repo: dynamoGamesRepo, sheets, broadcast: websocketBroadcaster })
+      : await handle(req, dynamoRepo);
     return {
       statusCode: res.status,
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },

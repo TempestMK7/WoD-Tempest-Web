@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { type Message, MemoryGamesRepo, ROOM_LIMITS, type RoomEvent, type SheetSource, handleRooms } from './rooms';
+
+const ROOM = 'room-0000-0001';
+
+function setup(dice: number[] = [7]) {
+  const repo = new MemoryGamesRepo();
+  const events: RoomEvent[] = [];
+  const sheets: SheetSource = {
+    async get(userId, characterId) {
+      if (userId === 'p1' && characterId === 'char-0001') return { name: 'Lucien', data: { Name: 'Lucien', CharacterType: 1 } };
+      return null;
+    },
+  };
+  let i = 0;
+  let clock = 1000;
+  const deps = () => ({
+    repo,
+    sheets,
+    broadcast: { send: async (_r: string, e: RoomEvent) => void events.push(e) },
+    rng: () => dice[i++ % dice.length],
+    now: (clock += 10),
+    newId: () => ROOM,
+  });
+  const call = (userId: string | undefined, method: string, path: string, body?: unknown, query?: Record<string, string>) =>
+    handleRooms({ method, path, userId, body: body === undefined ? undefined : JSON.stringify(body), query }, deps());
+  return { repo, events, call };
+}
+
+async function withRoom(dice?: number[]) {
+  const s = setup(dice);
+  await s.call('host', 'POST', '/rooms', { name: 'Chicago by Night', displayName: 'ST' });
+  await s.call('p1', 'POST', `/rooms/${ROOM}/join`, { displayName: 'Pat', characterId: 'char-0001' });
+  return s;
+}
+
+describe('rooms', () => {
+  it('requires sign-in', async () => {
+    expect((await setup().call(undefined, 'GET', '/rooms')).status).toBe(401);
+  });
+
+  it('creates a room with the creator as host and lists it', async () => {
+    const { call } = setup();
+    const r = await call('host', 'POST', '/rooms', { name: 'Chicago by Night', displayName: 'ST' });
+    expect(r.status).toBe(200);
+    const list = await call('host', 'GET', '/rooms');
+    expect(list.body).toMatchObject({ rooms: [{ roomId: ROOM, name: 'Chicago by Night', role: 'host' }] });
+    expect((await call('host', 'POST', '/rooms', { name: '' })).status).toBe(400);
+  });
+
+  it('shows only the name to someone who has not joined', async () => {
+    const { call } = setup();
+    await call('host', 'POST', '/rooms', { name: 'Chicago by Night', displayName: 'ST' });
+    const r = await call('stranger', 'GET', `/rooms/${ROOM}`);
+    expect(r.body).toEqual({ room: { roomId: ROOM, name: 'Chicago by Night', hostName: 'ST' }, member: false });
+    expect((await call('stranger', 'POST', `/rooms/${ROOM}/messages`, { text: 'hi' })).status).toBe(403);
+  });
+
+  it('lets a player join with their own character and announces it', async () => {
+    const { call, events } = await withRoom();
+    const r = await call('p1', 'GET', `/rooms/${ROOM}`);
+    const body = r.body as { members: { userId: string; characterName: string | null }[]; messages: Message[] };
+    expect(body.members.map((m) => [m.userId, m.characterName])).toEqual([['host', null], ['p1', 'Lucien']]);
+    expect(body.messages.at(-1)?.text).toBe('Pat joined as Lucien.');
+    expect(events.some((e) => e.type === 'members')).toBe(true);
+    // someone else's character id is refused
+    expect((await call('p2', 'POST', `/rooms/${ROOM}/join`, { displayName: 'Sam', characterId: 'char-0001' })).status).toBe(404);
+  });
+
+  it('posts chat and broadcasts it', async () => {
+    const { call, events } = await withRoom();
+    const r = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { text: 'Hello' });
+    expect(r.body).toMatchObject({ message: { kind: 'chat', text: 'Hello', displayName: 'Pat', characterName: 'Lucien' } });
+    expect(events.at(-1)).toMatchObject({ type: 'message', message: { text: 'Hello' } });
+  });
+
+  it('rolls dice on the server from a request or a /r command', async () => {
+    const { call } = await withRoom([10, 10, 1, 6]);
+    const r = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { roll: { pool: 4, hunger: 1, difficulty: 2, label: 'Strength + Brawl' } });
+    const m = (r.body as { message: Message }).message;
+    expect(m.kind).toBe('roll');
+    expect(m.dice).toMatchObject({ kind: 'roll', regular: [10, 10, 1], hunger: [6], successes: 5, outcome: 'critical', margin: 3 });
+    const cmd = await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r 2 h1 Guard notices' });
+    expect((cmd.body as { message: Message }).message).toMatchObject({ kind: 'roll', text: 'Guard notices' });
+    expect((await call('host', 'POST', `/rooms/${ROOM}/messages`, { text: '/r nope' })).status).toBe(400);
+  });
+
+  it('clamps whatever pool a client sends', async () => {
+    const { call } = await withRoom();
+    const r = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { roll: { pool: 500, hunger: 50 } });
+    const dice = (r.body as { message: Message }).message.dice as { regular: number[]; hunger: number[] };
+    expect(dice.regular.length + dice.hunger.length).toBe(30);
+    expect(dice.hunger.length).toBe(5);
+  });
+
+  it('allows one Willpower reroll of your own roll', async () => {
+    const { call, events } = await withRoom([2, 3, 9]);
+    const first = (await call('p1', 'POST', `/rooms/${ROOM}/messages`, { roll: { pool: 3, hunger: 0 } })).body as { message: Message };
+    expect((await call('host', 'POST', `/rooms/${ROOM}/messages`, { willpower: first.message.messageId })).status).toBe(403);
+    const re = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { willpower: first.message.messageId });
+    expect(re.status).toBe(200);
+    expect((re.body as { message: Message }).message).toMatchObject({ text: 'Willpower reroll', rerollOf: first.message.messageId, dice: { rerolled: true } });
+    expect(events.some((e) => e.type === 'message-updated' && e.message.willpowerUsed)).toBe(true);
+    expect((await call('p1', 'POST', `/rooms/${ROOM}/messages`, { willpower: first.message.messageId })).status).toBe(409);
+  });
+
+  it('makes Rouse checks', async () => {
+    const { call } = await withRoom([4]);
+    const r = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { rouse: true });
+    expect((r.body as { message: Message }).message.dice).toEqual({ kind: 'rouse', die: 4, passed: false });
+  });
+
+  it('shows sheets to the host and the player themself only', async () => {
+    const { call } = await withRoom();
+    await call('p2', 'POST', `/rooms/${ROOM}/join`, { displayName: 'Sam', characterId: null });
+    expect((await call('host', 'GET', `/rooms/${ROOM}/sheets/p1`)).body).toMatchObject({ data: { Name: 'Lucien' } });
+    expect((await call('p1', 'GET', `/rooms/${ROOM}/sheets/p1`)).status).toBe(200);
+    expect((await call('p2', 'GET', `/rooms/${ROOM}/sheets/p1`)).status).toBe(403);
+  });
+
+  it('lets the host remove players and close the room', async () => {
+    const { call, events } = await withRoom();
+    expect((await call('p1', 'POST', `/rooms/${ROOM}/remove`, { userId: 'host' })).status).toBe(403);
+    expect((await call('host', 'POST', `/rooms/${ROOM}/remove`, { userId: 'p1' })).status).toBe(204);
+    expect((await call('p1', 'POST', `/rooms/${ROOM}/messages`, { text: 'hi' })).status).toBe(403);
+    expect((await call('p1', 'DELETE', `/rooms/${ROOM}`)).status).toBe(403);
+    expect((await call('host', 'DELETE', `/rooms/${ROOM}`)).status).toBe(204);
+    expect(events.at(-1)).toEqual({ type: 'closed' });
+    expect((await call('host', 'GET', `/rooms/${ROOM}`)).status).toBe(404);
+  });
+
+  it('pages older messages', async () => {
+    const { call } = await withRoom();
+    for (let n = 0; n < ROOM_LIMITS.messagesPerPage + 5; n++) await call('p1', 'POST', `/rooms/${ROOM}/messages`, { text: `m${n}` });
+    const first = (await call('p1', 'GET', `/rooms/${ROOM}`)).body as { messages: Message[] };
+    expect(first.messages).toHaveLength(ROOM_LIMITS.messagesPerPage);
+    expect(first.messages.at(-1)?.text).toBe(`m${ROOM_LIMITS.messagesPerPage + 4}`);
+    const older = (await call('p1', 'GET', `/rooms/${ROOM}/messages`, undefined, { before: first.messages[0].messageId })).body as { messages: Message[] };
+    expect(older.messages.length).toBeGreaterThan(0);
+    expect(older.messages.at(-1)!.messageId < first.messages[0].messageId).toBe(true);
+  });
+});
