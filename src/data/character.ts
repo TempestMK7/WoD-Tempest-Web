@@ -3,6 +3,7 @@ import { MERITS } from './generated/merits';
 import { WEREWOLF_MERITS } from './werewolfMerits';
 import { CREEDS, type CreedKey, DRIVES, type DriveKey, EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
+import { RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, getRitual } from './rituals';
 import {
   abilityCostPerDot,
   associatedSouls,
@@ -90,6 +91,7 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     SpecificAbilities: [],
     Gifts: [],
     Rites: [],
+    Rituals: [],
     Edges: [],
     Merits: [],
     Notes: [],
@@ -259,8 +261,20 @@ export function xpRites(c: CharacterData): number {
   return c.Rites.filter((r) => !r.IsFree).length * RITE_XP;
 }
 
+/** Each Ritual or Ceremony costs its level × 3, unless marked free. */
+export function xpRituals(c: CharacterData): number {
+  return c.Rituals.reduce((t, r) => t + (r.IsFree ? 0 : (getRitual(r.Key)?.level ?? 0) * RITUAL_XP_PER_LEVEL), 0);
+}
+
+/** Purchasable Abilities show for a vampire with any Blood Sorcery, Oblivion or Necromancy. */
+export function hasRitualDisciplines(c: CharacterData): boolean {
+  return powerRating(c, 'BLOOD_POTENCY') > 0 && RITUAL_DISCIPLINES.some((d) => generalAbility(c, d) > 0);
+}
+
 export function xpSpent(c: CharacterData): number {
-  return xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c) + xpEdges(c);
+  return (
+    xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c) + xpEdges(c) + xpRituals(c)
+  );
 }
 
 /** True when the character has any Renown (and so can use Gifts and Rites). */
@@ -417,6 +431,7 @@ export function parseCharacter(json: string): CharacterData {
     Notes: raw.Notes ?? [],
     Gifts: learnedList(raw.Gifts, (k) => getGift(k) !== undefined),
     Rites: learnedList(raw.Rites, (k) => getRite(k) !== undefined),
+    Rituals: learnedList(raw.Rituals, (k) => getRitual(k) !== undefined),
     Edges: edgeList(raw.Edges),
   };
   delete (c as { Tribe?: unknown }).Tribe;
