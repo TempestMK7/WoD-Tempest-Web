@@ -11,6 +11,8 @@ It began as a port of an earlier Unity app. The rules data (merits, flaws and di
 - Other creature types: their core power ratings, resource pool and soul trait (abilities and merits still to be written)
 - Merits and flaws picked from the rules list, with notes and a "free" toggle
 - **Renown panel** (any character with Glory, Honor or Wisdom): Renown ratings (0 and up), Total Renown, Rage, Harano and Hauglosk. Tribe and auspice are picked in the header, where a vampire picks clan and predator type (stored in `MainClass` / `SubClass`)
+- **Conviction panel** (any character with a Conviction rating): Conviction 1–10 and Desperation for rolls, plus **Hunter Edges and Perks** from the H5 core book with Roll buttons (Edge 6 xp, Perk 3 xp; repeatable Perks note which creature or skill) (`src/data/hunter.ts`)
+- **Merits and Flaws by power rating**: the add dialogs list the Merits of every game whose powers the character has (Blood Potency → vampire, Conviction → hunter); characters with no powers get the hunter (mortal) list
 - **Werewolf Gifts and Rites**: learn Gifts from the Native, auspice and tribe lists (gated by Total Renown) and Rites, with xp costs and Roll buttons. Mechanics follow the W5 core book; descriptions are short summaries (`src/data/werewolf.ts`)
 - Dice-pool builder that produces the `/r` command (hunger dice, rage dice equal to current Rage, desperation, blood surge, forms...). Click an attribute for attribute + attribute, a skill for attribute + skill, a discipline for attribute + discipline
 - Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
