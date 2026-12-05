@@ -1433,3 +1433,57 @@ fieldset.sheet:disabled .box {
   flex: 1;
   min-width: 0;
 }
+
+/* ---------- Beast: Lair, Chambers, Atavisms ---------- */
+
+.chamber {
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.6rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.chamber.over {
+  border-color: var(--danger);
+}
+
+.chamber-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chamber-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.chamber .field {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.warning {
+  color: var(--danger);
+}
+
+.atavism-effects dt.active {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.atavism-effects .dim {
+  opacity: 0.55;
+}
+
+.beast-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}

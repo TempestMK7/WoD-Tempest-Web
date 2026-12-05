@@ -159,6 +159,12 @@ export const MainClass = {
   INQUISITIVE: 303,
   MARTIAL: 304,
   UNDERGROUND: 305,
+  // Beast Families (keys match FAMILIES in beast.ts).
+  ANAKIM: 1001,
+  ESHMAKI: 1002,
+  MAKARA: 1003,
+  NAMTARU: 1004,
+  UGALLU: 1005,
 } as const;
 export type MainClassKey = keyof typeof MainClass;
 export type MainClassId = (typeof MainClass)[MainClassKey];
@@ -196,6 +202,12 @@ export const SubClass = {
   PRIDE: 305,
   ENVY: 306,
   ATONEMENT: 307,
+  // Beast Hungers (keys match HUNGERS in beast.ts).
+  TYRANT: 1001,
+  COLLECTOR: 1002,
+  NEMESIS: 1003,
+  PREDATOR: 1004,
+  RAVAGER: 1005,
 } as const;
 export type SubClassKey = keyof typeof SubClass;
 export type SubClassId = (typeof SubClass)[SubClassKey];
@@ -271,6 +283,13 @@ export interface CharacterPerk {
   Note: string | null;
 }
 
+/** A Chamber of a Beast's Lair; the first one is the Heart. */
+export interface CharacterChamber {
+  Name: string;
+  Motif: string;
+  Pathway: string;
+}
+
 export interface CharacterNote {
   Contents: string | null;
 }
@@ -278,9 +297,9 @@ export interface CharacterNote {
 export interface CharacterData {
   CharacterType: CharacterTypeId;
   Name: string;
-  /** Clan (vampires) or tribe (werewolves). */
+  /** Clan (vampires), tribe (werewolves), creed (hunters) or Family (Beasts). */
   MainClass: MainClassId | null;
-  /** Predator type (vampires) or auspice (werewolves). */
+  /** Predator type (vampires), auspice (werewolves), drive (hunters) or Hunger (Beasts). */
   SubClass: SubClassId | null;
 
   MaxHealth: number;
@@ -313,6 +332,10 @@ export interface CharacterData {
   /** Bought Blood Sorcery Rituals and Oblivion / Necromancy Ceremonies (keys from rituals.ts). */
   Rituals: CharacterLearned[];
   Edges: CharacterEdge[];
+  /** Chambers of the Lair (Beast), capped by the Lair rating. */
+  Chambers: CharacterChamber[];
+  /** Atavisms (keys from beast.ts). Family and Hunger live in MainClass / SubClass. */
+  Atavisms: CharacterLearned[];
 }
 
 export function keysOf<T extends Record<string, number>>(obj: T): (keyof T & string)[] {

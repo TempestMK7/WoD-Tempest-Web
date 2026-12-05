@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { generalAbility, powerRating, resourceCount } from '../data/character';
 import { ATTRIBUTE_LABELS, GENERAL_ABILITY_LABELS, SKILL_LABELS, powerBonus, surgeBonus } from '../data/rules';
-import { type RollOptions, type RollType, availableModifiers, rollCommand, rollTerms, totalDice } from '../data/roll';
-import { DICE_SYSTEMS, type RollRequest } from '../../shared/dice';
+import { type RollOptions, type RollType, availableModifiers, rollCommand, rollTerms, satietyDice, totalDice } from '../data/roll';
+import { DICE_SYSTEMS, type DiceSystem, type RollRequest } from '../../shared/dice';
 import {
   Attribute,
   type AttributeKey,
@@ -16,6 +16,23 @@ import {
 } from '../data/types';
 import { Dialog } from './Dialog';
 import { rollParts } from './labels';
+
+const BEAST_DICE_KEY = 'wod-beast-dice';
+const BEAST_DICE: { system: DiceSystem; label: string }[] = [
+  { system: 'v5', label: 'Vampire (Hunger dice)' },
+  { system: 'w5', label: 'Werewolf (Rage dice)' },
+  { system: 'h5', label: 'Hunter' },
+];
+
+/** A Beast's last dice pick, kept in the browser. */
+function loadBeastDice(): DiceSystem {
+  try {
+    const saved = localStorage.getItem(BEAST_DICE_KEY);
+    return BEAST_DICE.some((d) => d.system === saved) ? (saved as DiceSystem) : 'v5';
+  } catch {
+    return 'v5';
+  }
+}
 
 interface Props {
   character: CharacterData;
@@ -51,6 +68,15 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
   const [other, setOther] = useState('');
   const [copied, setCopied] = useState(false);
   const [difficulty, setDifficulty] = useState('');
+  const [beastDice, setBeastDice] = useState<DiceSystem>(loadBeastDice);
+  const pickBeastDice = (s: DiceSystem) => {
+    setBeastDice(s);
+    try {
+      localStorage.setItem(BEAST_DICE_KEY, s);
+    } catch {
+      // Not saved; the pick still holds for this roll.
+    }
+  };
 
   const options: RollOptions = {
     type,
@@ -64,6 +90,7 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
     glabro: form === 'glabro',
     crinos: form === 'crinos',
     otherModifier: Number.parseInt(other, 10) || 0,
+    beastDice: mods.beastDice ? beastDice : undefined,
   };
   const dice = totalDice(c, options);
   const command = rollCommand(c, options);
@@ -131,6 +158,24 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
         </div>
       )}
 
+      {mods.beastDice && (
+        <label className="field beast-dice">
+          <span>Dice</span>
+          <select value={beastDice} onChange={(e) => pickBeastDice(e.target.value as DiceSystem)}>
+            {BEAST_DICE.map((d) => (
+              <option key={d.system} value={d.system}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          {beastDice !== 'h5' && satietyDice(c) > 0 && (
+            <span className="muted small">
+              Satiety {resourceCount(c, 'SATIETY')}: +{satietyDice(c)} {beastDice === 'v5' ? 'Hunger' : 'Rage'} {satietyDice(c) === 1 ? 'die' : 'dice'}
+            </span>
+          )}
+        </label>
+      )}
+
       <div className="roll-mods">
         {mods.specialization && (
           <label className="check">
@@ -186,7 +231,9 @@ export function RollDialog({ character: c, type, ability, initialAttribute, init
         </div>
       ) : (
         <div className="roll-result">
-          <div className="roll-total">{dice} dice</div>
+          <div className="roll-total">
+            {dice} dice{terms.special > 0 && ` (${terms.special} ${DICE_SYSTEMS[terms.system].special})`}
+          </div>
           <code className="roll-command">{command}</code>
           <button type="button" className="btn primary" onClick={copy}>
             {copied ? 'Copied!' : 'Copy to clipboard'}

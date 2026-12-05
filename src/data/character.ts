@@ -1,6 +1,8 @@
 // Character creation and derived values, ported from CharacterData.cs.
 import { MERITS } from './generated/merits';
 import { WEREWOLF_MERITS } from './werewolfMerits';
+import { BEAST_MERITS } from './beastMerits';
+import { ATAVISM_XP_IN_FAMILY, ATAVISM_XP_OUT_OF_FAMILY, FAMILIES, type FamilyKey, HUNGERS, type HungerKey, getAtavism, lairLevel } from './beast';
 import { CREEDS, type CreedKey, DRIVES, type DriveKey, EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
 import { RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, getRitual } from './rituals';
@@ -21,6 +23,7 @@ import {
   type BaseMerit,
   type BaseSpecificAbility,
   type CharacterData,
+  type CharacterChamber,
   type CharacterEdge,
   type CharacterLearned,
   type CharacterPerk,
@@ -40,7 +43,7 @@ import {
 import { AUSPICES, type AuspiceKey, RENOWN, type RenownKey, TRIBES, type TribeKey, getGift, getRite } from './werewolf';
 
 /** Every Merit and Flaw: the vampire list from Unity, then the hand-written ones. */
-export const ALL_MERITS: BaseMerit[] = [...MERITS, ...WEREWOLF_MERITS, ...HUNTER_MERITS];
+export const ALL_MERITS: BaseMerit[] = [...MERITS, ...WEREWOLF_MERITS, ...HUNTER_MERITS, ...BEAST_MERITS];
 const meritById = new Map<number, BaseMerit>(ALL_MERITS.map((m) => [m.id, m]));
 const abilityById = new Map<number, BaseSpecificAbility>(SPECIFIC_ABILITIES.map((a) => [a.id, a]));
 
@@ -64,7 +67,8 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
   const Souls: CharacterData['Souls'] = {};
   for (const p of powers) {
     PowerRatings[p] = 1;
-    Resources[defaultResource(p)] = 0;
+    // A new Beast starts mid-way (the book allows 2–7 at creation).
+    Resources[defaultResource(p)] = p === 'LAIR' ? 5 : 0;
     for (const s of associatedSouls(p)) Souls[s] = soulStart(s);
   }
   const Attributes = Object.fromEntries(keysOf(Attribute).map((k) => [k, 1])) as Record<AttributeKey, number>;
@@ -93,6 +97,8 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     Rites: [],
     Rituals: [],
     Edges: [],
+    Chambers: powers.includes('LAIR') ? [{ Name: 'Heart', Motif: '', Pathway: '' }] : [],
+    Atavisms: [],
     Merits: [],
     Notes: [],
     Generation: 13,
@@ -271,9 +277,52 @@ export function hasRitualDisciplines(c: CharacterData): boolean {
   return powerRating(c, 'BLOOD_POTENCY') > 0 && RITUAL_DISCIPLINES.some((d) => generalAbility(c, d) > 0);
 }
 
+/** True when the character has a Lair rating (and so a Lair, Satiety and Atavisms). */
+export function hasLair(c: CharacterData): boolean {
+  return 'LAIR' in c.PowerRatings;
+}
+
+/** Most Chambers the Lair holds (the Heart included); 0 without Lair. */
+export function maxChambers(c: CharacterData): number {
+  return lairLevel(powerRating(c, 'LAIR'))?.chambers ?? 0;
+}
+
+/** The character's Beast Family (stored in MainClass), or null. */
+export function familyOf(c: CharacterData): FamilyKey | null {
+  const k = mainClassKey(c.MainClass);
+  return k && Object.hasOwn(FAMILIES, k) ? (k as FamilyKey) : null;
+}
+
+/** The character's Beast Hunger (stored in SubClass), or null. */
+export function beastHungerOf(c: CharacterData): HungerKey | null {
+  const k = subClassKey(c.SubClass);
+  return k && Object.hasOwn(HUNGERS, k) ? (k as HungerKey) : null;
+}
+
+/** XP for one Atavism: cheaper for the character's own Family. */
+export function atavismXp(c: CharacterData, key: string): number {
+  const atavism = getAtavism(key);
+  if (!atavism) return 0;
+  return atavism.family === familyOf(c) ? ATAVISM_XP_IN_FAMILY : ATAVISM_XP_OUT_OF_FAMILY;
+}
+
+/** Atavisms not marked free: in-Family 6 xp, any other Family 8 xp. */
+export function xpAtavisms(c: CharacterData): number {
+  return c.Atavisms.reduce((t, x) => t + (x.IsFree ? 0 : atavismXp(c, x.Key)), 0);
+}
+
 export function xpSpent(c: CharacterData): number {
   return (
-    xpAttributes(c) + xpSkills(c) + xpPowers(c) + xpGeneralAbilities(c) + xpMerits(c) + xpGifts(c) + xpRites(c) + xpEdges(c) + xpRituals(c)
+    xpAttributes(c) +
+    xpSkills(c) +
+    xpPowers(c) +
+    xpGeneralAbilities(c) +
+    xpMerits(c) +
+    xpGifts(c) +
+    xpRites(c) +
+    xpEdges(c) +
+    xpRituals(c) +
+    xpAtavisms(c)
   );
 }
 
@@ -309,6 +358,12 @@ function edgeList(raw: unknown): CharacterEdge[] {
     out.push({ Key: key, IsFree: x.IsFree === true, Perks: perks });
   }
   return out;
+}
+
+function chamberList(raw: unknown): CharacterChamber[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  return raw.filter((x) => typeof x === 'object' && x !== null).map((x) => ({ Name: text(x.Name), Motif: text(x.Motif), Pathway: text(x.Pathway) }));
 }
 
 function learnedList(raw: unknown, known: (key: string) => boolean): CharacterLearned[] {
@@ -379,6 +434,7 @@ const MERIT_POWERS: Partial<Record<CharacterTypeId, readonly PowerKey[]>> = {
   [CharacterType.VAMPIRE]: ['BLOOD_POTENCY'],
   [CharacterType.WEREWOLF]: RENOWN,
   [CharacterType.HUNTER]: ['CONVICTION'],
+  [CharacterType.BEAST]: ['LAIR'],
 };
 
 /**
@@ -433,6 +489,8 @@ export function parseCharacter(json: string): CharacterData {
     Rites: learnedList(raw.Rites, (k) => getRite(k) !== undefined),
     Rituals: learnedList(raw.Rituals, (k) => getRitual(k) !== undefined),
     Edges: edgeList(raw.Edges),
+    Chambers: chamberList(raw.Chambers),
+    Atavisms: learnedList(raw.Atavisms, (k) => getAtavism(k) !== undefined),
   };
   delete (c as { Tribe?: unknown }).Tribe;
   delete (c as { Auspice?: unknown }).Auspice;

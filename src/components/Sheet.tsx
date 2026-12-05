@@ -7,6 +7,7 @@ import {
   generalAbility,
   getBaseMerit,
   hasConviction,
+  hasLair,
   hasRitualDisciplines,
   hasRenown,
   maxBloodPotency,
@@ -71,7 +72,9 @@ import {
 import { CREEDS, CREED_FIELDS, DRIVES, DRIVE_REDEMPTIONS } from '../data/hunter';
 import { RENOWN } from '../data/werewolf';
 import { AddMeritDialog } from './AddMeritDialog';
+import { AtavismsPanel } from './AtavismsPanel';
 import { EdgesPanel } from './EdgesPanel';
+import { LairPanel } from './LairPanel';
 import { Fold } from './Fold';
 import { GiftsPanel } from './GiftsPanel';
 import { RitualsPanel } from './RitualsPanel';
@@ -116,7 +119,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
   const drive = driveOf(c);
   const spent = xpSpent(c);
   const powers = Object.keys(c.PowerRatings) as PowerKey[];
-  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && p !== 'CONVICTION' && !(RENOWN as readonly string[]).includes(p));
+  const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && p !== 'CONVICTION' && p !== 'LAIR' && !(RENOWN as readonly string[]).includes(p));
   const conviction = powerRating(c, 'CONVICTION');
   const renownPowers = RENOWN.filter((r) => r in c.PowerRatings);
 
@@ -621,6 +624,9 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
       )}
 
       {hasRenown(c) && <GiftsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
+
+      {hasLair(c) && <LairPanel character={c} update={update} />}
+      {hasLair(c) && <AtavismsPanel character={c} update={update} onRoll={(ability) => setRoll({ type: 'ability', ability })} />}
 
       {powers.length === 0 && maxResource(c, 'DESPERATION') > 0 && (
         <section className="panel">
