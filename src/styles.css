@@ -1487,3 +1487,8 @@ fieldset.sheet:disabled .box {
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
+
+/* Changeling: the second favored Regalia picker in the Wyrd panel. */
+.inline-field select {
+  margin-left: 0.25rem;
+}

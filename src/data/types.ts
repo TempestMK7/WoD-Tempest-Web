@@ -165,6 +165,13 @@ export const MainClass = {
   MAKARA: 1003,
   NAMTARU: 1004,
   UGALLU: 1005,
+  // Changeling seemings (keys match SEEMINGS in changeling.ts).
+  BEAST: 1101,
+  DARKLING: 1102,
+  ELEMENTAL: 1103,
+  FAIREST: 1104,
+  OGRE: 1105,
+  WIZENED: 1106,
 } as const;
 export type MainClassKey = keyof typeof MainClass;
 export type MainClassId = (typeof MainClass)[MainClassKey];
@@ -208,6 +215,11 @@ export const SubClass = {
   NEMESIS: 1003,
   PREDATOR: 1004,
   RAVAGER: 1005,
+  // Changeling Courts (keys match COURTS in changeling.ts).
+  SPRING: 1101,
+  SUMMER: 1102,
+  AUTUMN: 1103,
+  WINTER: 1104,
 } as const;
 export type SubClassKey = keyof typeof SubClass;
 export type SubClassId = (typeof SubClass)[SubClassKey];
@@ -336,6 +348,10 @@ export interface CharacterData {
   Chambers: CharacterChamber[];
   /** Atavisms (keys from beast.ts). Family and Hunger live in MainClass / SubClass. */
   Atavisms: CharacterLearned[];
+  /** Contracts (keys from changeling.ts). Seeming and Court live in MainClass / SubClass. */
+  Contracts: CharacterLearned[];
+  /** The Regalia the changeling chose to favor beside the seeming's own, or null. */
+  FavoredRegalia: string | null;
 }
 
 export function keysOf<T extends Record<string, number>>(obj: T): (keyof T & string)[] {

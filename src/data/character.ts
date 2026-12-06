@@ -3,6 +3,7 @@ import { MERITS } from './generated/merits';
 import { WEREWOLF_MERITS } from './werewolfMerits';
 import { BEAST_MERITS } from './beastMerits';
 import { ATAVISM_XP_IN_FAMILY, ATAVISM_XP_OUT_OF_FAMILY, FAMILIES, type FamilyKey, HUNGERS, type HungerKey, getAtavism, lairLevel } from './beast';
+import { COURTS, type CourtKey, REGALIA, type RegaliaKey, SEEMINGS, SEEMING_INFO, type SeemingKey, contractXp, getContract, wyrdLevel } from './changeling';
 import { CREEDS, type CreedKey, DRIVES, type DriveKey, EDGE_XP, HUNTER_MERITS, PERK_XP, getEdge, getPerk } from './hunter';
 import { SPECIFIC_ABILITIES } from './generated/abilities';
 import { RITUAL_DISCIPLINES, RITUAL_XP_PER_LEVEL, getRitual } from './rituals';
@@ -68,9 +69,11 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
   for (const p of powers) {
     PowerRatings[p] = 1;
     // A new Beast starts mid-way (the book allows 2–7 at creation).
-    Resources[defaultResource(p)] = p === 'LAIR' ? 5 : 0;
+    Resources[defaultResource(p)] = p === 'LAIR' || p === 'WYRD' ? 5 : 0;
     for (const s of associatedSouls(p)) Souls[s] = soulStart(s);
   }
+  // Clarity starts full: Wits + Composure boxes, both 1 on a new sheet.
+  if ('CLARITY' in Souls) Souls.CLARITY = 2;
   const Attributes = Object.fromEntries(keysOf(Attribute).map((k) => [k, 1])) as Record<AttributeKey, number>;
   const Skills = Object.fromEntries(keysOf(Skill).map((k) => [k, 0])) as Record<SkillKey, number>;
   const c: CharacterData = {
@@ -99,6 +102,8 @@ export function createCharacter(type: CharacterTypeId): CharacterData {
     Edges: [],
     Chambers: powers.includes('LAIR') ? [{ Name: 'Heart', Motif: '', Pathway: '' }] : [],
     Atavisms: [],
+    Contracts: [],
+    FavoredRegalia: null,
     Merits: [],
     Notes: [],
     Generation: 13,
@@ -311,6 +316,49 @@ export function xpAtavisms(c: CharacterData): number {
   return c.Atavisms.reduce((t, x) => t + (x.IsFree ? 0 : atavismXp(c, x.Key)), 0);
 }
 
+/** True when the character has a Wyrd rating (and so Glamour, Clarity and Contracts). */
+export function hasWyrd(c: CharacterData): boolean {
+  return 'WYRD' in c.PowerRatings;
+}
+
+/** The character's Changeling seeming (stored in MainClass), or null. */
+export function seemingOf(c: CharacterData): SeemingKey | null {
+  const k = mainClassKey(c.MainClass);
+  return k && Object.hasOwn(SEEMINGS, k) ? (k as SeemingKey) : null;
+}
+
+/** The character's Changeling Court (stored in SubClass), or null for courtless. */
+export function courtOf(c: CharacterData): CourtKey | null {
+  const k = subClassKey(c.SubClass);
+  return k && Object.hasOwn(COURTS, k) ? (k as CourtKey) : null;
+}
+
+/** Favored Regalia: the seeming's own, plus the one the player chose. */
+export function favoredRegalia(c: CharacterData): RegaliaKey[] {
+  const out: RegaliaKey[] = [];
+  const seeming = seemingOf(c);
+  if (seeming) out.push(SEEMING_INFO[seeming].regalia);
+  const chosen = c.FavoredRegalia;
+  if (chosen && Object.hasOwn(REGALIA, chosen) && !out.includes(chosen as RegaliaKey)) out.push(chosen as RegaliaKey);
+  return out;
+}
+
+/** XP for one Contract: cheaper in a favored Regalia. */
+export function contractXpFor(c: CharacterData, key: string): number {
+  const contract = getContract(key);
+  return contract ? contractXp(contract, favoredRegalia(c)) : 0;
+}
+
+/** Contracts not marked free. */
+export function xpContracts(c: CharacterData): number {
+  return c.Contracts.reduce((t, x) => t + (x.IsFree ? 0 : contractXpFor(c, x.Key)), 0);
+}
+
+/** Clarity boxes: Wits + Composure. */
+export function clarityMax(c: CharacterData): number {
+  return c.Attributes.WITS + c.Attributes.COMPOSURE;
+}
+
 export function xpSpent(c: CharacterData): number {
   return (
     xpAttributes(c) +
@@ -322,7 +370,8 @@ export function xpSpent(c: CharacterData): number {
     xpRites(c) +
     xpEdges(c) +
     xpRituals(c) +
-    xpAtavisms(c)
+    xpAtavisms(c) +
+    xpContracts(c)
   );
 }
 
@@ -392,7 +441,7 @@ export function maxResource(c: CharacterData, r: ResourceKey): number {
     case 'DESPERATION':
       if (hasConviction(c)) return 5;
       return Object.keys(c.PowerRatings).length === 0 ? 2 : 0;
-    case 'GLAMOUR': return powerRating(c, 'WYRD') > 0 ? 10 : 0;
+    case 'GLAMOUR': return wyrdLevel(powerRating(c, 'WYRD'))?.glamour ?? 0;
     case 'PLASM': return powerRating(c, 'SYNERGY') > 0 ? 10 : 0;
     case 'MANA': return powerRating(c, 'GNOSIS') > 0 ? 10 : 0;
     case 'SEKHEM':
@@ -491,6 +540,8 @@ export function parseCharacter(json: string): CharacterData {
     Edges: edgeList(raw.Edges),
     Chambers: chamberList(raw.Chambers),
     Atavisms: learnedList(raw.Atavisms, (k) => getAtavism(k) !== undefined),
+    Contracts: learnedList(raw.Contracts, (k) => getContract(k) !== undefined),
+    FavoredRegalia: typeof raw.FavoredRegalia === 'string' && Object.hasOwn(REGALIA, raw.FavoredRegalia) ? raw.FavoredRegalia : null,
   };
   delete (c as { Tribe?: unknown }).Tribe;
   delete (c as { Auspice?: unknown }).Auspice;
