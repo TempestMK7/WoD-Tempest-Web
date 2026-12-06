@@ -41,7 +41,7 @@ describe('Beast data', () => {
   it('uses Resolve + Occult instead of Supernatural Tolerance, and no CoD-only stats', () => {
     const text = [...ATAVISMS.flatMap((a) => [a.pool, a.normal, a.low, a.spend]), ...BEAST_MERITS.map((m) => m.description)].join(' ');
     expect(text).not.toMatch(/Supernatural Tolerance|Presence|Expression|Socialize|Empathy|Weaponry|Crafts|Computer/);
-    expect(getAtavism('SIRENS_TREACHEROUS_SONG')?.pool).toContain('vs Resolve + Occult');
+    expect(getAtavism('SIRENS_TREACHEROUS_SONG')?.pool).toMatch(/vs\.? Resolve \+ Occult/);
   });
 
   it('follows the Lair table', () => {
