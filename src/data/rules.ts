@@ -18,6 +18,7 @@ import {
   type CharacterData,
 } from './types';
 import { FAMILIES, HUNGERS } from './beast';
+import { COURTS, SEEMINGS } from './changeling';
 import { CREEDS, DRIVES } from './hunter';
 import { AUSPICES, RENOWN, TRIBES } from './werewolf';
 
@@ -194,6 +195,7 @@ export const MAIN_CLASS_LABELS: Record<MainClassKey, string> = {
   ...TRIBES,
   ...CREEDS,
   ...FAMILIES,
+  ...SEEMINGS,
 };
 
 export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
@@ -218,6 +220,7 @@ export const SUB_CLASS_LABELS: Record<SubClassKey, string> = {
   ...AUSPICES,
   ...DRIVES,
   ...HUNGERS,
+  ...COURTS,
 };
 
 const CLANS = (Object.keys(MainClass) as MainClassKey[]).filter((k) => MainClass[k] < 200);
@@ -226,6 +229,7 @@ const hasBlood = (c: CharacterData) => 'BLOOD_POTENCY' in c.PowerRatings;
 const hasRenownRatings = (c: CharacterData) => RENOWN.some((r) => r in c.PowerRatings);
 const hasConvictionRating = (c: CharacterData) => 'CONVICTION' in c.PowerRatings;
 const hasLairRating = (c: CharacterData) => 'LAIR' in c.PowerRatings;
+const hasWyrdRating = (c: CharacterData) => 'WYRD' in c.PowerRatings;
 
 export interface ClassField<Id> {
   /** "Clan", "Tribe", "Creed", or several joined for a character with several powers. */
@@ -241,6 +245,7 @@ export function mainClassField(c: CharacterData): ClassField<MainClassId> {
   if (hasRenownRatings(c)) { keys.push(...(Object.keys(TRIBES) as MainClassKey[])); labels.push('Tribe'); }
   if (hasConvictionRating(c)) { keys.push(...(Object.keys(CREEDS) as MainClassKey[])); labels.push('Creed'); }
   if (hasLairRating(c)) { keys.push(...(Object.keys(FAMILIES) as MainClassKey[])); labels.push('Family'); }
+  if (hasWyrdRating(c)) { keys.push(...(Object.keys(SEEMINGS) as MainClassKey[])); labels.push('Seeming'); }
   return { label: labels.join(' / '), options: keys.map((k) => ({ id: MainClass[k], label: MAIN_CLASS_LABELS[k] })) };
 }
 
@@ -252,6 +257,7 @@ export function subClassField(c: CharacterData): ClassField<SubClassId> {
   if (hasRenownRatings(c)) { keys.push(...(Object.keys(AUSPICES) as SubClassKey[])); labels.push('Auspice'); }
   if (hasConvictionRating(c)) { keys.push(...(Object.keys(DRIVES) as SubClassKey[])); labels.push('Drive'); }
   if (hasLairRating(c)) { keys.push(...(Object.keys(HUNGERS) as SubClassKey[])); labels.push('Hunger'); }
+  if (hasWyrdRating(c)) { keys.push(...(Object.keys(COURTS) as SubClassKey[])); labels.push('Court'); }
   return { label: labels.join(' / '), options: keys.map((k) => ({ id: SubClass[k], label: SUB_CLASS_LABELS[k] })) };
 }
 
