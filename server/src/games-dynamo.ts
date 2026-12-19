@@ -76,7 +76,9 @@ async function connectionsOf(roomId: string): Promise<{ connectionId: string; us
 export const dynamoGamesRepo: GamesRepo = {
   async getRoom(roomId) {
     const r = await doc.send(new GetCommand({ TableName: TABLE, Key: { pk: roomPk(roomId), sk: 'META' } }));
-    return strip<Room>(r.Item);
+    const room = strip<Room>(r.Item);
+    // strip drops hostName, which on member items is only a copy for myRooms; on the room it is the real one.
+    return room && { ...room, hostName: r.Item?.hostName as string };
   },
   async putRoom(room) {
     await doc.send(new PutCommand({ TableName: TABLE, Item: { pk: roomPk(room.roomId), sk: 'META', ...room } }));
@@ -102,14 +104,17 @@ export const dynamoGamesRepo: GamesRepo = {
       KeyConditionExpression: 'gsi1pk = :u',
       ExpressionAttributeValues: { ':u': `USER#${userId}` },
     });
-    return items.map(
-      (i): MyRoom => ({
-        roomId: i.roomId as string,
-        name: i.roomName as string,
-        role: i.role as MyRoom['role'],
-        hostName: i.hostName as string,
-        joinedAt: i.joinedAt as number,
-      }),
+    return Promise.all(
+      items.map(
+        async (i): Promise<MyRoom> => ({
+          roomId: i.roomId as string,
+          name: i.roomName as string,
+          role: i.role as MyRoom['role'],
+          // Members who joined before getRoom returned the host's name were saved without it.
+          hostName: (i.hostName as string | undefined) ?? (await this.getRoom(i.roomId as string))?.hostName ?? '',
+          joinedAt: i.joinedAt as number,
+        }),
+      ),
     );
   },
   async getMember(roomId, userId) {
