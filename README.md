@@ -22,7 +22,7 @@ It began as a port of an earlier Unity app. The rules data (merits, flaws and di
 - Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
 - **Download** a character to a `.txt` file and **open** it again later (same format as the old Unity app, whose saves open too)
 - **Play as a guest** without a Google account: pick a name, keep characters in the browser (and in files), join games from an invite link. Hosting a game needs a Google sign-in.
-- **Game rooms**: a host creates a room and shares its invite link; players join with one of their characters. Everyone shares a live chat log with dice rolled on the server using 5th edition rules: **Vampire** (hunger dice, criticals, messy criticals, bestial failures), **Werewolf** (rage dice, brutal outcomes) and **Hunter** (desperation dice), with difficulty and margin, Willpower rerolls and Rouse checks, plus plain dice. Players roll straight from their sheet into the chat; the host can view every player's sheet, and can set an experience total that every player's sheet shows while they are in the room (their own saved total is left alone). Chat commands use the same form as the sheet's roll window: `/r 5dv + 2dg` (Vampire + Hunger), `/r 4dw + 1dr` (Werewolf + Rage), `/r 3dh + 1dd` (Hunter + Desperation), `/r 3d6 + 2` (plain dice, added up), optionally followed by `diff 3` and a label; and `/rouse`
+- **Game rooms**: a host creates a room and shares its invite link; players join with one of their characters. Everyone shares a live chat log with dice rolled on the server using 5th edition rules: **Vampire** (hunger dice, criticals, messy criticals, bestial failures), **Werewolf** (rage dice, brutal outcomes) and **Hunter** (desperation dice), with difficulty and margin, Willpower rerolls and Rouse checks, plus plain dice. Players roll straight from their sheet into the chat; the host can view every player's sheet (it follows the player's edits live), and can set an experience total that every player's sheet shows while they are in the room (their own saved total is left alone). Chat commands use the same form as the sheet's roll window: `/r 5dv + 2dg` (Vampire + Hunger), `/r 4dw + 1dr` (Werewolf + Rage), `/r 3dh + 1dd` (Hunter + Desperation), `/r 3d6 + 2` (plain dice, added up), optionally followed by `diff 3` and a label; and `/rouse`
 
 ## Develop
 
@@ -86,7 +86,7 @@ API (all routes need a signed-in player; each player only sees their own charact
 
 Room routes and the WebSocket accept a Google sign-in (Cognito access token) or a **guest pass** (`g1.<payload>.<HMAC>`, signed with a generated Secrets Manager key, 90 days). Character routes accept Google sign-ins only.
 
-Room events (new messages, members) are pushed over the WebSocket API: `wss://…/live?room=<id>&token=<token>`.
+Room events (new messages, members, whose sheet was just saved) are pushed over the WebSocket API: `wss://…/live?room=<id>&token=<token>`.
 
 ## Deploy
 

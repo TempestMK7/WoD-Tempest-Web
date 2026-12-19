@@ -6,7 +6,7 @@ import { type CharacterRepo, type CharacterSummary, type StoredCharacter, handle
 import { dynamoGamesRepo, websocketBroadcaster } from './games-dynamo';
 import { issueGuest } from './guest';
 import { guestSecret } from './identity';
-import { type SheetSource, handleRooms } from './rooms';
+import { type SheetSource, announceSheetSaved, handleRooms } from './rooms';
 
 const TABLE = process.env.TABLE_NAME ?? '';
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -111,6 +111,13 @@ export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): P
     const res = req.path.startsWith('/rooms')
       ? await handleRooms(req, { repo: dynamoGamesRepo, sheets, broadcast: websocketBroadcaster })
       : await handle(req, dynamoRepo);
+    if (req.userId && req.method === 'PUT' && req.path.startsWith('/characters/') && res.status === 200) {
+      try {
+        await announceSheetSaved(req.userId, req.path.split('/')[2], { repo: dynamoGamesRepo, broadcast: websocketBroadcaster });
+      } catch (e) {
+        console.warn('could not announce a saved sheet', e); // the save itself went through
+      }
+    }
     return {
       statusCode: res.status,
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },

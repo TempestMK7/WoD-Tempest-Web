@@ -34,6 +34,9 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
   const [live, setLive] = useState(false);
   const [pane, setPane] = useState<Pane>('chat');
   const [viewed, setViewed] = useState<{ userId: string; data: CharacterData } | null>(null);
+  /** Goes up when the sheet being viewed may have changed: per player as they save, and on every refresh. */
+  const [sheetSaves, setSheetSaves] = useState<Record<string, number>>({});
+  const [refreshes, setRefreshes] = useState(0);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [quickRoll, setQuickRoll] = useState(false);
@@ -51,6 +54,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
       if (r.member) {
         setState((s) => (s ? { ...r, messages: mergeMessages(s.messages, r.messages) } : r));
         setMoreOlder(r.messages.length >= 100);
+        setRefreshes((n) => n + 1);
       }
     } catch (e) {
       setError(describeError(e));
@@ -70,6 +74,10 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
       if (e.type === 'closed') {
         window.alert('The host closed this room.');
         onExit();
+        return;
+      }
+      if (e.type === 'sheet') {
+        setSheetSaves((s) => ({ ...s, [e.userId]: (s[e.userId] ?? 0) + 1 }));
         return;
       }
       setState((s) => {
@@ -171,16 +179,27 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
     }
   };
 
-  const viewSheet = async (m: Member) => {
+  const viewSheet = (m: Member) => {
     setError(null);
-    try {
-      const data = await rooms.sheet(roomId, m.userId);
-      setViewed({ userId: m.userId, data });
-      setPane({ viewing: m.userId });
-    } catch (e) {
-      setError(describeError(e));
-    }
+    setPane({ viewing: m.userId });
   };
+
+  // The player's sheet the host has open: fetched when opened, and again whenever it may have changed.
+  const viewing = typeof pane === 'object' ? state?.members.find((m) => m.userId === pane.viewing) : undefined;
+  const viewingId = viewing?.userId;
+  const viewingCharacterId = viewing?.characterId;
+  const viewingSaves = viewingId ? (sheetSaves[viewingId] ?? 0) : 0;
+  useEffect(() => {
+    if (!viewingId || !viewingCharacterId) return;
+    let current = true;
+    rooms.sheet(roomId, viewingId).then(
+      (data) => current && setViewed({ userId: viewingId, data }),
+      (e) => current && setError(describeError(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [viewingId, viewingCharacterId, viewingSaves, refreshes, rooms, roomId, describeError]);
 
   const invite = `${window.location.origin}/#/room/${roomId}`;
   const copyInvite = async () => {
@@ -235,7 +254,6 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
   if (!state) return null;
 
   const isHost = state.me.role === 'host';
-  const viewing = typeof pane === 'object' ? state.members.find((m) => m.userId === pane.viewing) : undefined;
   const hunger = editor.open ? hungerOf(editor.open.data) : 0;
 
   const sidePane = pane === 'chat' ? 'sheet' : pane;
@@ -252,7 +270,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
         </button>
         {viewing && (
           <button type="button" role="tab" aria-selected className="on">
-            {viewing.characterName}
+            {viewing.characterName ?? viewing.displayName}
           </button>
         )}
       </div>
@@ -298,9 +316,14 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
           <Players state={state} isHost={isHost} rooms={rooms} store={store} roomId={roomId} describeError={describeError} onView={viewSheet} setError={setError} />
         </>
       )}
-      {typeof pane === 'object' && viewed && viewed.userId === pane.viewing && (
-        <Sheet character={viewed.data} onChange={() => {}} onBack={() => setPane('players')} roomExperience={state.room.experience} embedded readOnly />
-      )}
+      {typeof pane === 'object' &&
+        (!viewingCharacterId ? (
+          <p className="muted">This player has no character in the room.</p>
+        ) : viewed && viewed.userId === viewingId ? (
+          <Sheet character={viewed.data} onChange={() => {}} onBack={() => setPane('players')} roomExperience={state.room.experience} embedded readOnly />
+        ) : (
+          <p className="muted">Loading the sheet…</p>
+        ))}
     </div>
   );
 
