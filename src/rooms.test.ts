@@ -36,3 +36,17 @@ describe("the host's view of a player's sheet", () => {
     expect(render(await rooms.sheet(room.roomId, LOCAL_USER))).toContain('Old save');
   });
 });
+
+describe("the room's experience total", () => {
+  const sheet = (roomExperience: number | null) =>
+    renderToString(
+      createElement(Sheet, { character: { ...createCharacter(CharacterType.VAMPIRE), MaxExperience: 40 }, onChange: () => {}, onBack: () => {}, embedded: true, roomExperience }),
+    );
+
+  it("stands in for the character's own total while it is set", () => {
+    expect(sheet(150)).toContain('total set by the host');
+    expect(sheet(150)).not.toContain('Total experience earned');
+    expect(sheet(null)).not.toContain('set by the host');
+    expect(sheet(null)).toContain('value="40"');
+  });
+});

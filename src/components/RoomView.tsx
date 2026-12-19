@@ -86,6 +86,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
           }
           return { ...s, members: e.members, me };
         }
+        if (e.type === 'experience') return { ...s, room: { ...s.room, experience: e.experience } };
         return s;
       });
     };
@@ -262,6 +263,7 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
             onChange={editor.change}
             onBack={() => setPane('chat')}
             embedded
+            roomExperience={state.room.experience}
             onRollToChat={rollToChat}
             status={
               editor.save.kind === 'error' ? (
@@ -278,10 +280,26 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
         )
       )}
       {(sidePane === 'players' || (sidePane === 'sheet' && !myCharacterId)) && (
-        <Players state={state} isHost={isHost} rooms={rooms} store={store} roomId={roomId} describeError={describeError} onView={viewSheet} setError={setError} />
+        <>
+          {isHost && (
+            <RoomExperience
+              key={state.room.experience ?? 0}
+              total={state.room.experience ?? null}
+              onSet={async (total) => {
+                try {
+                  const experience = await rooms.setExperience(roomId, total);
+                  setState((s) => (s ? { ...s, room: { ...s.room, experience } } : s));
+                } catch (e) {
+                  setError(describeError(e));
+                }
+              }}
+            />
+          )}
+          <Players state={state} isHost={isHost} rooms={rooms} store={store} roomId={roomId} describeError={describeError} onView={viewSheet} setError={setError} />
+        </>
       )}
       {typeof pane === 'object' && viewed && viewed.userId === pane.viewing && (
-        <Sheet character={viewed.data} onChange={() => {}} onBack={() => setPane('players')} embedded readOnly />
+        <Sheet character={viewed.data} onChange={() => {}} onBack={() => setPane('players')} roomExperience={state.room.experience} embedded readOnly />
       )}
     </div>
   );
@@ -375,6 +393,35 @@ export function RoomView({ roomId, rooms, store, playerName, describeError, onEx
         />
       )}
     </div>
+  );
+}
+
+/** Host: the experience total every player's sheet shows while they are in the room. */
+function RoomExperience({ total, onSet }: { total: number | null; onSet: (total: number | null) => Promise<void> }) {
+  const [value, setValue] = useState(total ? String(total) : '');
+  const [saving, setSaving] = useState(false);
+  const next = Math.max(0, Number.parseInt(value, 10) || 0) || null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    await onSet(next);
+    setSaving(false);
+  };
+
+  return (
+    <form className="room-xp" onSubmit={submit}>
+      <label>
+        <span>Experience total</span>
+        <input type="number" inputMode="numeric" min={0} max={99999} placeholder="not set" value={value} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <button type="submit" className="btn small" disabled={saving || next === total}>
+        Set
+      </button>
+      <span className="muted small">
+        {total ? 'Shown on every player’s sheet in this room. Clear it to go back to their own totals.' : 'Shows on every player’s sheet while they are in this room.'}
+      </span>
+    </form>
   );
 }
 

@@ -22,7 +22,7 @@ It began as a port of an earlier Unity app. The rules data (merits, flaws and di
 - Sign in with Google; a list of your characters to open or delete; changes save automatically, and two tabs or devices can't overwrite each other unnoticed
 - **Download** a character to a `.txt` file and **open** it again later (same format as the old Unity app, whose saves open too)
 - **Play as a guest** without a Google account: pick a name, keep characters in the browser (and in files), join games from an invite link. Hosting a game needs a Google sign-in.
-- **Game rooms**: a host creates a room and shares its invite link; players join with one of their characters. Everyone shares a live chat log with dice rolled on the server using 5th edition rules: **Vampire** (hunger dice, criticals, messy criticals, bestial failures), **Werewolf** (rage dice, brutal outcomes) and **Hunter** (desperation dice), with difficulty and margin, Willpower rerolls and Rouse checks, plus plain dice. Players roll straight from their sheet into the chat; the host can view every player's sheet. Chat commands use the same form as the sheet's roll window: `/r 5dv + 2dg` (Vampire + Hunger), `/r 4dw + 1dr` (Werewolf + Rage), `/r 3dh + 1dd` (Hunter + Desperation), `/r 3d6 + 2` (plain dice, added up), optionally followed by `diff 3` and a label; and `/rouse`
+- **Game rooms**: a host creates a room and shares its invite link; players join with one of their characters. Everyone shares a live chat log with dice rolled on the server using 5th edition rules: **Vampire** (hunger dice, criticals, messy criticals, bestial failures), **Werewolf** (rage dice, brutal outcomes) and **Hunter** (desperation dice), with difficulty and margin, Willpower rerolls and Rouse checks, plus plain dice. Players roll straight from their sheet into the chat; the host can view every player's sheet, and can set an experience total that every player's sheet shows while they are in the room (their own saved total is left alone). Chat commands use the same form as the sheet's roll window: `/r 5dv + 2dg` (Vampire + Hunger), `/r 4dw + 1dr` (Werewolf + Rage), `/r 3dh + 1dd` (Hunter + Desperation), `/r 3d6 + 2` (plain dice, added up), optionally followed by `diff 3` and a label; and `/rouse`
 
 ## Develop
 
@@ -80,6 +80,7 @@ API (all routes need a signed-in player; each player only sees their own charact
 | `GET/DELETE /rooms/{id}` | room, members and recent messages / close (host) |
 | `POST /rooms/{id}/join`, `/leave`, `/remove` | membership (remove: host); guests send a copy of their sheet when joining |
 | `POST /rooms/{id}/sheet` | guests: update the room's copy of their sheet |
+| `POST /rooms/{id}/experience` | host: set or clear the experience total shown on players' sheets |
 | `GET/POST /rooms/{id}/messages` | older messages / chat, a roll, a Rouse check or a Willpower reroll |
 | `GET /rooms/{id}/sheets/{userId}` | a member's sheet (the host, or the player themself) |
 

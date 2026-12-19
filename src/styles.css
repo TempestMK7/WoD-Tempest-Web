@@ -1228,6 +1228,28 @@ fieldset.sheet:disabled .box {
   justify-content: flex-end;
 }
 
+.room-xp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.2rem 0.2rem 0.7rem;
+}
+
+.room-xp label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.room-xp input {
+  width: 6rem;
+}
+
+.room-xp .muted {
+  flex-basis: 100%;
+}
+
 .player-list {
   list-style: none;
   padding: 0;

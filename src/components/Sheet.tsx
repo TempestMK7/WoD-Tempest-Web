@@ -96,6 +96,8 @@ interface Props {
   onRollToChat?: (request: DiceRollRequest) => void;
   /** Show the sheet without letting anything change (the host viewing a player's sheet). */
   readOnly?: boolean;
+  /** In a game room: the host's experience total, shown instead of the character's own (which is left as saved). */
+  roomExperience?: number | null;
   /** Hide the page header (inside a game room). */
   embedded?: boolean;
 }
@@ -107,7 +109,7 @@ interface RollRequest {
   second?: AttributeKey | SkillKey | GeneralAbilityKey;
 }
 
-export function Sheet({ character: c, onChange, onBack, status, onRollToChat, readOnly, embedded }: Props) {
+export function Sheet({ character: c, onChange, onBack, status, onRollToChat, roomExperience, readOnly, embedded }: Props) {
   const [roll, setRoll] = useState<RollRequest | null>(null);
   const [addMerit, setAddMerit] = useState<'merit' | 'flaw' | null>(null);
   const [abilityFilter, setAbilityFilter] = useState('');
@@ -121,6 +123,7 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
   const creed = creedOf(c);
   const drive = driveOf(c);
   const spent = xpSpent(c);
+  const totalXp = roomExperience || c.MaxExperience;
   const powers = Object.keys(c.PowerRatings) as PowerKey[];
   const otherPowers = powers.filter((p) => p !== 'BLOOD_POTENCY' && p !== 'CONVICTION' && p !== 'LAIR' && p !== 'WYRD' && !(RENOWN as readonly string[]).includes(p));
   const conviction = powerRating(c, 'CONVICTION');
@@ -259,19 +262,27 @@ export function Sheet({ character: c, onChange, onBack, status, onRollToChat, re
         />
         <div className="xp">
           <span className="track-label">Experience</span>
-          <div className={`xp-line${c.MaxExperience > 0 && spent > c.MaxExperience ? ' over' : ''}`}>
+          <div className={`xp-line${totalXp > 0 && spent > totalXp ? ' over' : ''}`}>
             <span className="xp-spent">{spent}</span> /
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              aria-label="Total experience earned"
-              placeholder="total"
-              value={c.MaxExperience === 0 ? '' : c.MaxExperience}
-              onChange={(e) => update({ MaxExperience: Math.max(0, Number.parseInt(e.target.value, 10) || 0) })}
-            />
+            {roomExperience ? (
+              <span aria-label="Total experience, set by the host">{roomExperience}</span>
+            ) : (
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                aria-label="Total experience earned"
+                placeholder="total"
+                value={c.MaxExperience === 0 ? '' : c.MaxExperience}
+                onChange={(e) => update({ MaxExperience: Math.max(0, Number.parseInt(e.target.value, 10) || 0) })}
+              />
+            )}
           </div>
-          {c.MaxExperience > 0 && <span className="muted small">{c.MaxExperience - spent} left</span>}
+          {totalXp > 0 && (
+            <span className="muted small">
+              {totalXp - spent} left{roomExperience ? ' · total set by the host' : ''}
+            </span>
+          )}
         </div>
       </section>
 

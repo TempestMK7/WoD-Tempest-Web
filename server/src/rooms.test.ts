@@ -67,6 +67,19 @@ describe('rooms', () => {
     expect((await call('p2', 'POST', `/rooms/${ROOM}/join`, { displayName: 'Sam', characterId: 'char-0001' })).status).toBe(404);
   });
 
+  it('lets only the host set the experience total, and tells everyone', async () => {
+    const { call, events } = await withRoom();
+    const path = `/rooms/${ROOM}/experience`;
+    expect((await call('p1', 'POST', path, { total: 150 })).status).toBe(403);
+    expect((await call('stranger', 'POST', path, { total: 150 })).status).toBe(403);
+    for (const total of [-1, 1.5, '150', ROOM_LIMITS.experience + 1]) expect((await call('host', 'POST', path, { total })).status).toBe(400);
+    expect((await call('host', 'POST', path, { total: 150 })).body).toEqual({ experience: 150 });
+    expect(events.at(-1)).toEqual({ type: 'experience', experience: 150 });
+    expect((await call('p1', 'GET', `/rooms/${ROOM}`)).body).toMatchObject({ room: { name: 'Chicago by Night', hostName: 'ST', experience: 150 } });
+    expect((await call('host', 'POST', path, { total: null })).body).toEqual({ experience: null });
+    expect((await call('p1', 'GET', `/rooms/${ROOM}`)).body).toMatchObject({ room: { experience: null } });
+  });
+
   it('posts chat and broadcasts it', async () => {
     const { call, events } = await withRoom();
     const r = await call('p1', 'POST', `/rooms/${ROOM}/messages`, { text: 'Hello' });

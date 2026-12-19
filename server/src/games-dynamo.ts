@@ -81,6 +81,23 @@ export const dynamoGamesRepo: GamesRepo = {
   async putRoom(room) {
     await doc.send(new PutCommand({ TableName: TABLE, Item: { pk: roomPk(room.roomId), sk: 'META', ...room } }));
   },
+  async setRoomExperience(roomId, experience) {
+    try {
+      await doc.send(
+        new UpdateCommand({
+          TableName: TABLE,
+          Key: { pk: roomPk(roomId), sk: 'META' },
+          UpdateExpression: 'SET experience = :x',
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeValues: { ':x': experience },
+        }),
+      );
+      return true;
+    } catch (e) {
+      if (e instanceof ConditionalCheckFailedException) return false;
+      throw e;
+    }
+  },
   async deleteRoom(roomId) {
     const items = await queryAll({
       TableName: TABLE,

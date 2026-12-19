@@ -35,6 +35,8 @@ export interface RoomService {
   leave(roomId: string): Promise<void>;
   remove(roomId: string, userId: string): Promise<void>;
   close(roomId: string): Promise<void>;
+  /** Host: the experience total players' sheets show in this room (null clears it). Returns the new total. */
+  setExperience(roomId: string, total: number | null): Promise<number | null>;
   post(roomId: string, body: PostBody): Promise<Message>;
   older(roomId: string, before: string): Promise<Message[]>;
   sheet(roomId: string, userId: string): Promise<CharacterData>;
@@ -80,6 +82,9 @@ export class ApiRoomService implements RoomService {
   }
   async close(roomId: string) {
     await this.call('DELETE', `/rooms/${encodeURIComponent(roomId)}`);
+  }
+  async setExperience(roomId: string, total: number | null) {
+    return (await this.call<{ experience: number | null }>('POST', `/rooms/${encodeURIComponent(roomId)}/experience`, { total })).experience;
   }
   async post(roomId: string, body: PostBody) {
     return (await this.call<{ message: Message }>('POST', `/rooms/${encodeURIComponent(roomId)}/messages`, body)).message;
@@ -226,6 +231,9 @@ export class LocalRoomService implements RoomService {
   }
   async close(roomId: string) {
     await this.call('DELETE', `/rooms/${roomId}`);
+  }
+  async setExperience(roomId: string, total: number | null) {
+    return (await this.call<{ experience: number | null }>('POST', `/rooms/${roomId}/experience`, { total })).experience;
   }
   async post(roomId: string, body: PostBody) {
     return (await this.call<{ message: Message }>('POST', `/rooms/${roomId}/messages`, body)).message;

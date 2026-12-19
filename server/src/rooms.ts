@@ -11,6 +11,7 @@
 //   POST   /rooms/{id}/sheet              guests: { sheet } keeps the room's copy of their sheet current
 //   POST   /rooms/{id}/leave              a player leaves
 //   POST   /rooms/{id}/remove             host: { userId }
+//   POST   /rooms/{id}/experience         host: { total } sets the experience total players' sheets show (0 or null clears it)
 //   POST   /rooms/{id}/messages           { text } | { roll } | { rouse: true } | { willpower: messageId }
 //   GET    /rooms/{id}/messages?before=   older messages
 //   GET    /rooms/{id}/sheets/{userId}    a member's character sheet (host, or the player themself)
@@ -40,6 +41,7 @@ export const ROOM_LIMITS = {
   roomNameChars: 80,
   displayNameChars: 60,
   messagesPerPage: 100,
+  experience: 99_999,
 };
 
 export interface Room {
@@ -48,6 +50,8 @@ export interface Room {
   hostId: string;
   hostName: string;
   createdAt: number;
+  /** Experience total the host set for everyone; players' sheets show it while they are in the room. Null or missing: not set. */
+  experience?: number | null;
 }
 
 export interface Member {
@@ -102,11 +106,14 @@ export type RoomEvent =
   | { type: 'message'; message: Message }
   | { type: 'message-updated'; message: Message }
   | { type: 'members'; members: Member[] }
+  | { type: 'experience'; experience: number | null }
   | { type: 'closed' };
 
 export interface GamesRepo {
   getRoom(roomId: string): Promise<Room | null>;
   putRoom(room: Room): Promise<void>;
+  /** Changes only the room's experience total; false if the room is gone. */
+  setRoomExperience(roomId: string, experience: number | null): Promise<boolean>;
   /** Removes the room and everything in it (members, messages, connections). */
   deleteRoom(roomId: string): Promise<void>;
   countHosted(userId: string): Promise<number>;
@@ -317,6 +324,19 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     return { status: 204 };
   }
 
+  if (action === 'experience') {
+    if (req.method !== 'POST') return err(405, 'Method not allowed.');
+    if (!isHost) return err(403, 'Only the host can set the room’s experience.');
+    const total = body.total ?? 0;
+    if (typeof total !== 'number' || !Number.isInteger(total) || total < 0 || total > ROOM_LIMITS.experience) {
+      return err(400, `Experience must be a whole number from 0 to ${ROOM_LIMITS.experience}.`);
+    }
+    const experience = total === 0 ? null : total;
+    if (!(await repo.setRoomExperience(roomId, experience))) return err(404, 'This room does not exist (it may have been closed).');
+    await deps.broadcast.send(roomId, { type: 'experience', experience });
+    return { status: 200, body: { experience } };
+  }
+
   if (action === 'sheet') {
     if (req.method !== 'POST') return err(405, 'Method not allowed.');
     if (!isGuest(userId)) return err(400, 'Signed-in players’ sheets are saved with their account.');
@@ -411,6 +431,12 @@ export class MemoryGamesRepo implements GamesRepo {
   }
   async putRoom(room: Room) {
     this.rooms.set(room.roomId, room);
+  }
+  async setRoomExperience(roomId: string, experience: number | null) {
+    const room = this.rooms.get(roomId);
+    if (!room) return false;
+    this.rooms.set(roomId, { ...room, experience });
+    return true;
   }
   async deleteRoom(roomId: string) {
     this.rooms.delete(roomId);
