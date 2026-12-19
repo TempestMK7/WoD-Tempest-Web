@@ -135,7 +135,8 @@ export const dynamoGamesRepo: GamesRepo = {
     );
   },
   async getMember(roomId, userId) {
-    const r = await doc.send(new GetCommand({ TableName: TABLE, Key: { pk: roomPk(roomId), sk: `MEMBER#${userId}` } }));
+    // Consistent: the host fetches a guest's sheet (kept here) right after hearing it was saved.
+    const r = await doc.send(new GetCommand({ TableName: TABLE, Key: { pk: roomPk(roomId), sk: `MEMBER#${userId}` }, ConsistentRead: true }));
     return strip<Member>(r.Item);
   },
   async putMember(member, roomName, hostName) {

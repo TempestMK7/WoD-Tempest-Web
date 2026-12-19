@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Message, MemoryGamesRepo, ROOM_LIMITS, type RoomEvent, type SheetSource, handleRooms } from './rooms';
+import { type Message, MemoryGamesRepo, ROOM_LIMITS, type RoomEvent, type SheetSource, announceSheetSaved, handleRooms } from './rooms';
 
 const ROOM = 'room-0000-0001';
 
@@ -135,6 +135,18 @@ describe('rooms', () => {
     expect((await call('p2', 'GET', `/rooms/${ROOM}/sheets/p1`)).status).toBe(403);
   });
 
+  it('tells the rooms a character is played in when its sheet is saved, without the sheet', async () => {
+    const { repo, events } = await withRoom();
+    const sent: [string, RoomEvent][] = [];
+    const deps = { repo, broadcast: { send: async (r: string, e: RoomEvent) => void sent.push([r, e]) } };
+    events.length = 0;
+    await announceSheetSaved('p1', 'char-0002', deps); // another character of theirs
+    await announceSheetSaved('stranger', 'char-0001', deps);
+    expect(sent).toEqual([]);
+    await announceSheetSaved('p1', 'char-0001', deps);
+    expect(sent).toEqual([[ROOM, { type: 'sheet', userId: 'p1' }]]);
+  });
+
   it('lets the host remove players and close the room', async () => {
     const { call, events } = await withRoom();
     expect((await call('p1', 'POST', `/rooms/${ROOM}/remove`, { userId: 'host' })).status).toBe(403);
@@ -193,9 +205,9 @@ describe('rooms', () => {
       await call(G, 'POST', `/rooms/${ROOM}/join`, { displayName: 'Gus', characterId: 'local-0001', sheet });
       const before = events.length;
       expect((await call(G, 'POST', `/rooms/${ROOM}/sheet`, { sheet: { ...sheet, Notes: [{ Contents: 'x' }] } })).status).toBe(204);
-      expect(events.length).toBe(before); // same name: nothing to announce
+      expect(events.slice(before)).toEqual([{ type: 'sheet', userId: G }]); // same name: only that the sheet was saved
       await call(G, 'POST', `/rooms/${ROOM}/sheet`, { sheet: { ...sheet, Name: 'Nadia the Bold' } });
-      expect(events.at(-1)).toMatchObject({ type: 'members' });
+      expect(events.slice(before + 1).map((e) => e.type)).toEqual(['members', 'sheet']);
       expect((await call('host', 'GET', `/rooms/${ROOM}/sheets/${G}`)).body).toMatchObject({ data: { Name: 'Nadia the Bold' } });
       // signed-in players do not use this
       expect((await call('p1', 'POST', `/rooms/${ROOM}/sheet`, { sheet })).status).toBe(400);

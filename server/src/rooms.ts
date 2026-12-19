@@ -107,6 +107,8 @@ export type RoomEvent =
   | { type: 'message-updated'; message: Message }
   | { type: 'members'; members: Member[] }
   | { type: 'experience'; experience: number | null }
+  /** A player's sheet was saved. Says only whose: the host fetches the sheet itself. */
+  | { type: 'sheet'; userId: string }
   | { type: 'closed' };
 
 export interface GamesRepo {
@@ -182,6 +184,17 @@ function parseBody(body: string | undefined): Record<string, unknown> | null {
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** After a signed-in player saves a character: tells the rooms they are playing it in. */
+export async function announceSheetSaved(userId: string, characterId: string, deps: Pick<RoomDeps, 'repo' | 'broadcast'>): Promise<void> {
+  const rooms = await deps.repo.myRooms(userId);
+  await Promise.all(
+    rooms.map(async ({ roomId }) => {
+      const member = await deps.repo.getMember(roomId, userId);
+      if (member?.characterId === characterId) await deps.broadcast.send(roomId, { type: 'sheet', userId });
+    }),
+  );
+}
 
 export async function handleRooms(req: Request & { query?: Record<string, string | undefined> }, deps: RoomDeps): Promise<Response> {
   if (!req.userId) return err(401, 'Sign in first.');
@@ -346,6 +359,7 @@ export async function handleRooms(req: Request & { query?: Record<string, string
     const renamed = sheet.name !== me.characterName;
     await repo.putMember({ ...me, guestSheet: sheet.json, characterName: sheet.name }, room.name, room.hostName);
     if (renamed) await membersChanged();
+    await deps.broadcast.send(roomId, { type: 'sheet', userId });
     return { status: 204 };
   }
 
