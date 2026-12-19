@@ -4,6 +4,7 @@ import { MemoryGamesRepo, type Member, type Message, type MyRoom, type Room, typ
 
 export { isGuest };
 import { ApiError, type TokenSource, apiCall } from './api';
+import { parseCharacter } from './data/character';
 import type { CharacterData } from './data/types';
 import type { CharacterStore } from './store';
 import type { RollRequest } from '../shared/dice';
@@ -40,6 +41,9 @@ export interface RoomService {
   /** Live events for a room; `onStatus` tells whether the live connection is up. Returns a stop function. */
   subscribe(roomId: string, onEvent: (e: RoomEvent) => void, onStatus: (live: boolean) => void): () => void;
 }
+
+/** A player's sheet comes as it was last saved: fill in anything added to sheets since then. */
+const openSheet = (r: { data: unknown }): CharacterData => parseCharacter(JSON.stringify(r.data));
 
 export class ApiRoomService implements RoomService {
   constructor(
@@ -84,7 +88,7 @@ export class ApiRoomService implements RoomService {
     return (await this.call<{ messages: Message[] }>('GET', `/rooms/${encodeURIComponent(roomId)}/messages?before=${encodeURIComponent(before)}`)).messages;
   }
   async sheet(roomId: string, userId: string) {
-    return (await this.call<{ data: CharacterData }>('GET', `/rooms/${encodeURIComponent(roomId)}/sheets/${encodeURIComponent(userId)}`)).data;
+    return openSheet(await this.call('GET', `/rooms/${encodeURIComponent(roomId)}/sheets/${encodeURIComponent(userId)}`));
   }
 
   subscribe(roomId: string, onEvent: (e: RoomEvent) => void, onStatus: (live: boolean) => void) {
@@ -230,7 +234,7 @@ export class LocalRoomService implements RoomService {
     return (await this.call<{ messages: Message[] }>('GET', `/rooms/${roomId}/messages`, undefined, { before })).messages;
   }
   async sheet(roomId: string, userId: string) {
-    return (await this.call<{ data: CharacterData }>('GET', `/rooms/${roomId}/sheets/${userId}`)).data;
+    return openSheet(await this.call('GET', `/rooms/${roomId}/sheets/${userId}`));
   }
   subscribe(roomId: string, onEvent: (e: RoomEvent) => void, onStatus: (live: boolean) => void) {
     const set = this.listeners.get(roomId) ?? new Set();
